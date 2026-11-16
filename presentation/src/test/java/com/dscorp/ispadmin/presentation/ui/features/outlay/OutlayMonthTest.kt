@@ -87,7 +87,7 @@ class OutlayMonthTest {
         assertEquals(true, detail.isFixed)
         assertEquals("Alquiler", detail.category)
         assertEquals("5 oct 2026", detail.date)
-        assertEquals("Registrado el 5 oct 2026, 10:00", detail.registeredAt)
+        assertEquals("Registrado el 5 oct 2026, 10:00 a. m.", detail.registeredAt)
         assertEquals("F001-0087", detail.documentCode)
         assertEquals("Rosa Ccori", detail.responsible)
     }

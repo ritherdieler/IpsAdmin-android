@@ -6,13 +6,12 @@ import com.dscorp.ispadmin.presentation.ui.features.home.dayMonth
 import com.dscorp.ispadmin.presentation.ui.features.home.monthShort
 import com.dscorp.ispadmin.presentation.ui.features.payment.cash.shortName
 import com.dscorp.ispadmin.presentation.ui.features.subscriptiondetail.hub.formatSoles
+import com.dscorp.ispadmin.presentation.util.clock12
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 private val LIMA: ZoneId = ZoneId.of("America/Lima")
 private const val BREAKDOWN_CATEGORIES = 3
-private val HOUR_MINUTE: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 data class OutlayRow(
     val id: Int?,
@@ -100,7 +99,7 @@ data class OutlayDetail(
                 isFixed = outlay.outlayType() == OutlayType.FIXED,
                 category = outlay.category?.takeIf(String::isNotBlank) ?: "Otros",
                 date = date,
-                registeredAt = "Registrado el $date, ${HOUR_MINUTE.format(moment)}",
+                registeredAt = "Registrado el $date, ${clock12(moment.hour, moment.minute)}",
                 documentCode = outlay.document_code.orEmpty(),
                 responsible = outlay.responsibleName.orEmpty(),
                 receiptUrls = outlay.receipt_urls,
