@@ -188,6 +188,7 @@ val viewModelModule = module {
         com.dscorp.ispadmin.presentation.ui.features.supportTicket.detail.CloseTicketViewModel(
             gateway = com.dscorp.ispadmin.presentation.ui.features.supportTicket.detail.RepositoryTicketGateway(get(), get(), get(), get()),
             mainImmediate = get<CoroutineDispatcher>(named("mainImmediate")),
+            observability = get(),
         )
     }
     viewModel {

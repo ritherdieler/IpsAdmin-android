@@ -38,6 +38,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dscorp.ispadmin.data.response.AssistanceTicketResponse
 import com.dscorp.ispadmin.domain.model.User
+import com.dscorp.ispadmin.observability.ObsFlowRun
+import com.dscorp.ispadmin.observability.ObservabilityClient
+import com.dscorp.ispadmin.observability.WorkflowStatus
 import com.dscorp.ispadmin.presentation.theme.IspTheme
 import com.dscorp.ispadmin.presentation.ui.features.subscriptiondetail.ficha.FICHA_ZONE
 import com.dscorp.ispadmin.presentation.ui.features.subscriptiondetail.hub.toTitleCase
@@ -84,7 +87,14 @@ class CloseTicketViewModel(
     private val gateway: CloseTicketGateway,
     private val mainImmediate: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val now: () -> Instant = { Instant.now() },
+    private val observability: ObservabilityClient? = null,
 ) : ViewModel() {
+    private companion object {
+        const val FLOW_CLOSE_TICKET = "ticket.cerrar"
+        const val FLOW_CATEGORY = "support_ticket"
+        const val STEP_CLOSE_TICKET = "cerrar_ticket"
+    }
+
     private val _uiState = MutableStateFlow(CloseTicketUiState())
     val uiState: StateFlow<CloseTicketUiState> = _uiState
     private val _events = MutableSharedFlow<CloseTicketEvent>()
@@ -127,14 +137,18 @@ class CloseTicketViewModel(
         if (state.submitting) return
         viewModelScope.launch(mainImmediate) {
             _uiState.update { it.copy(submitting = true, error = null) }
+            val flow = ObsFlowRun.start(observability, FLOW_CLOSE_TICKET, FLOW_CATEGORY, correlationId = state.ticketId.toString())
             try {
-                gateway.close(state.ticketId, userId, photo)
+                flow.step(STEP_CLOSE_TICKET) { gateway.close(state.ticketId, userId, photo) }
             } catch (cancelled: CancellationException) {
+                flow.end(WorkflowStatus.INTERRUPTED)
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                flow.end(WorkflowStatus.FAILED, errorCode = error::class.simpleName)
                 _uiState.update { it.copy(submitting = false, error = "No se pudo cerrar el ticket. Revisa tu conexión y vuelve a intentar.") }
                 return@launch
             }
+            flow.end(WorkflowStatus.SUCCESS)
             _uiState.update { it.copy(submitting = false) }
             _events.emit(CloseTicketEvent.Closed("Ticket #${state.ticketId} cerrado"))
         }
