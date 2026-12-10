@@ -13,6 +13,8 @@
 ##                                   Si está vacío, se usa client[].api_key[].current_key
 ##                                   de presentation/src/<flavor>/google-services.json
 ##   OBS_API_KEY_ANDROID           - Misma clave que OBS_API_KEY_ANDROID del backend prod (variantes prodDebug/prodRelease)
+##   OBS_API_KEY_ANDROID_STAGING   - Clave del proyecto gigafiber-staging en obs-hub (variantes staging*).
+##                                   Si está vacía, staging usa OBS_API_KEY_ANDROID y sus eventos caen en el proyecto de prod.
 ##   OBS_API_KEY                   - (Deprecado) ya no se inyecta en BuildConfig; puede borrarse del archivo
 ##   SEND_CLOUD_MESSAGING_API_KEY  - FCM legacy server key (SendMessagingCloudApi)
 ##
@@ -24,5 +26,6 @@ gpr.user=
 gpr.key=
 MAPS_API_KEY=
 OBS_API_KEY_ANDROID=
+OBS_API_KEY_ANDROID_STAGING=
 OBS_API_KEY=
 SEND_CLOUD_MESSAGING_API_KEY=

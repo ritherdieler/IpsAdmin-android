@@ -15,6 +15,8 @@ apply from: "${rootProject.projectDir}/gradle/secrets.gradle"
 def localProps = loadLocalProperties(rootProject)
 def sendCloudMessagingApiKey = propOrEnv(localProps, "SEND_CLOUD_MESSAGING_API_KEY")
 def obsApiKeyProd = resolveProdObsApiKey(localProps)
+// Staging reports to obs-hub project gigafiber-staging; until that key is set it falls back to the prod key.
+def obsApiKeyStaging = propOrEnv(localProps, "OBS_API_KEY_ANDROID_STAGING").trim() ?: obsApiKeyProd
 def mapsApiKeyDev = resolveMapsApiKey(localProps, file("src/dev/google-services.json"))
 def mapsApiKeyProd = resolveMapsApiKey(localProps, file("src/prod/google-services.json"))
 if (mapsApiKeyDev.isEmpty() || mapsApiKeyProd.isEmpty()) {
@@ -83,9 +85,9 @@ android {
             buildConfigField 'boolean', 'SKIP_VERSION_CHECK', 'false'
             buildConfigField 'String', "FIRE_BASE_URL", '"https://fcm.googleapis.com"'
             buildConfigField 'String', "BASE_URL", '"https://api-staging.gigafiberperu.tech/ispadmin-staging/"'
-            buildConfigField 'String', "OBS_BASE_URL", '"https://api-staging.gigafiberperu.tech/ispadmin-staging/"'
-            buildConfigField 'String', "OBS_API_KEY", "\"${obsApiKeyProd}\""
-            buildConfigField 'String', "OBS_API_KEY_ANDROID", "\"${obsApiKeyProd}\""
+            buildConfigField 'String', "OBS_BASE_URL", '"https://hub-api.gigafiberperu.tech/"'
+            buildConfigField 'String', "OBS_API_KEY", "\"${obsApiKeyStaging}\""
+            buildConfigField 'String', "OBS_API_KEY_ANDROID", "\"${obsApiKeyStaging}\""
             buildConfigField 'String', "SEND_CLOUD_MESSAGING_API_KEY", "\"${sendCloudMessagingApiKey}\""
         }
     }
