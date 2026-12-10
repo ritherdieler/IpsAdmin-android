@@ -20,12 +20,13 @@ class ObsFlowRun private constructor(
         status: WorkflowStatus,
         reason: String? = null,
         data: Map<String, Any?> = emptyMap(),
-        errorCode: String? = null
+        errorCode: String? = null,
+        correlationId: String? = null
     ) {
         if (ended) return
         ended = true
         val runId = id ?: return
-        client?.endWorkflow(status, reason, data, runId, errorCode)
+        client?.endWorkflow(status, reason, data, runId, errorCode, correlationId)
     }
 
     companion object {

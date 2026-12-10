@@ -141,18 +141,20 @@ class ObservabilityClient(
 
     /**
      * Closes the active flow. With [workflowId] it closes only that flow; [errorCode] is the
-     * business rejection code (contract: `context.errorCode`, never `errorType`).
+     * business rejection code (contract: `context.errorCode`, never `errorType`); [correlationId]
+     * is the business id when it is only known at the end (it replaces the one given at start).
      */
     fun endWorkflow(
         status: WorkflowStatus,
         reason: String? = null,
         data: Map<String, Any?> = emptyMap(),
         workflowId: String? = null,
-        errorCode: String? = null
+        errorCode: String? = null,
+        correlationId: String? = null
     ) {
         synchronized(workflowLock) {
             if (workflowId != null && activeWorkflow.get()?.id != workflowId) return
-            endWorkflowLocked(status, reason, data, errorCode)
+            endWorkflowLocked(status, reason, data, errorCode, correlationId)
         }
     }
 
@@ -160,7 +162,8 @@ class ObservabilityClient(
         status: WorkflowStatus,
         reason: String? = null,
         data: Map<String, Any?> = emptyMap(),
-        errorCode: String? = null
+        errorCode: String? = null,
+        correlationId: String? = null
     ) {
         val workflow = activeWorkflow.get() ?: return
         val closedTags = ObsWorkflowTags.closed(workflow, status) + data
@@ -176,7 +179,7 @@ class ObservabilityClient(
                 severity = "info",
                 message = reason ?: status.wireValue,
                 durationMs = System.currentTimeMillis() - workflow.startedAt,
-                correlationId = workflow.correlationId,
+                correlationId = correlationId?.takeIf { it.isNotBlank() } ?: workflow.correlationId,
                 tags = closedTags,
                 workflowOverride = workflow,
                 extraContext = errorCode?.let { mapOf(ObsWorkflowTags.ERROR_CODE to it) }

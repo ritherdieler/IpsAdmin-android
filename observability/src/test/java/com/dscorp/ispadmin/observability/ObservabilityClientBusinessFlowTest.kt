@@ -66,6 +66,16 @@ class ObservabilityClientBusinessFlowTest {
     }
 
     @Test
+    fun `endWorkflow can give the business id known only at the end`() {
+        val id = client.startWorkflow("ticket.crear", "support_ticket")
+        store.clear()
+
+        client.endWorkflow(WorkflowStatus.SUCCESS, workflowId = id, correlationId = "3613")
+
+        assertThat(events().single().correlationId).isEqualTo("3613")
+    }
+
+    @Test
     fun `endWorkflow with another workflowId leaves the active flow open`() {
         val id = client.startWorkflow("servicio.restablecer", "service")
         store.clear()
