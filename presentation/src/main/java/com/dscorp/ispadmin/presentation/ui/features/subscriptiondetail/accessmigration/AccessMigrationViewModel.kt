@@ -113,8 +113,22 @@ class AccessMigrationViewModel(
         val data = stage?.let { mapOf("stage" to it.name) }.orEmpty()
         if (stage?.isFailure() == true) {
             flow.end(WorkflowStatus.FAILED, data = data, errorCode = stage.name.lowercase())
+            if (stage == AccessMigrationStage.FAILED_STRANDED) reportStranded(progress)
         } else {
             flow.end(WorkflowStatus.SUCCESS, data = data)
+        }
+    }
+
+    /** The customer is left without service: reported as an error so an issue opens and someone acts. */
+    private fun reportStranded(progress: AccessMigrationProgress) {
+        val subscriptionId = _uiState.value.subscriptionId ?: return
+        runCatching {
+            observability?.reportError(
+                AccessMigrationStrandedException(),
+                STRANDED_REPORT_MESSAGE,
+                "error",
+                mapOf("action" to FLOW_MIGRATE, "subscriptionId" to subscriptionId.toString(), "stage" to progress.stage?.name),
+            )
         }
     }
 
@@ -166,6 +180,7 @@ class AccessMigrationViewModel(
 
     companion object {
         private const val FLOW_MIGRATE = "acceso.migrar_pppoe"
+        private const val STRANDED_REPORT_MESSAGE = "Access migration left the customer without service"
         private const val FLOW_CATEGORY = "access_migration"
         private const val STEP_START = "iniciar_migracion"
         private const val STEP_WAIT = "esperar_migracion"
@@ -212,3 +227,6 @@ internal fun AccessMigrationStage.toUserMessage(): String = when (this) {
     AccessMigrationStage.FAILED_REVERTED -> "Falló y se revirtió"
     AccessMigrationStage.FAILED_STRANDED -> "Falló y el CPE no responde"
 }
+
+/** Groups every migration that left a customer without service into one issue; carries no customer data. */
+class AccessMigrationStrandedException : IllegalStateException("Access migration left the customer without service")

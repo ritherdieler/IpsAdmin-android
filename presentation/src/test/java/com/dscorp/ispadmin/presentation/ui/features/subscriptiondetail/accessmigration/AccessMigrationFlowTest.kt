@@ -79,6 +79,33 @@ class AccessMigrationFlowTest {
     }
 
     @Test
+    fun `a migration that leaves the customer without service reports an error so an issue opens`() = runTest(dispatcher) {
+        coEvery { repository.startMigration(10) } returns progress(AccessMigrationStage.OLT_READY)
+        coEvery { repository.getProgress(10) } returns progress(AccessMigrationStage.FAILED_STRANDED)
+
+        migrate()
+
+        verify(exactly = 1) {
+            observability.reportError(
+                match { it is AccessMigrationStrandedException },
+                "Access migration left the customer without service",
+                "error",
+                mapOf("action" to "acceso.migrar_pppoe", "subscriptionId" to "10", "stage" to "FAILED_STRANDED"),
+            )
+        }
+    }
+
+    @Test
+    fun `a migration the Core reverts opens no issue`() = runTest(dispatcher) {
+        coEvery { repository.startMigration(10) } returns progress(AccessMigrationStage.OLT_READY)
+        coEvery { repository.getProgress(10) } returns progress(AccessMigrationStage.FAILED_REVERTED)
+
+        migrate()
+
+        verify(exactly = 0) { observability.reportError(any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `a migration the Core does not start ends failed without polling`() = runTest(dispatcher) {
         coEvery { repository.startMigration(10) } throws java.io.IOException("timeout")
 
