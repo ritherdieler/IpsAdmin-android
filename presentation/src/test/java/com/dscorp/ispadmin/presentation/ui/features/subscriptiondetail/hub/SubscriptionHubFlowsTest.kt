@@ -92,6 +92,50 @@ class SubscriptionHubFlowsTest {
         assertFalse(viewModel.uiState.value.charge?.isSubmitting ?: true)
     }
 
+    @Test
+    fun `restoring the service runs as the flow servicio restablecer`() = runTest(dispatcher) {
+        coEvery { gateway.subscription(1842) } returns subscription(pendingInvoices = 1)
+        coEvery { gateway.recentPayments(1842, any()) } returns listOf(receipt(1, 100))
+        coEvery { gateway.restoreInternet(1842) } returns Result.success(Unit)
+        viewModel.onIntent(SubscriptionHubIntent.Load(1842))
+        advanceUntilIdle()
+
+        viewModel.onIntent(SubscriptionHubIntent.RestoreService)
+        advanceUntilIdle()
+
+        verify { observability.startWorkflow("servicio.restablecer", "service", mapOf("feature" to "service", "pendingReceipts" to 1), null, "1842") }
+        verifyOrder {
+            observability.recordWorkflowStep("wf-1", "restablecer_internet", any(), WorkflowStatus.SUCCESS)
+            observability.endWorkflow(WorkflowStatus.SUCCESS, any(), any(), "wf-1", null)
+        }
+    }
+
+    @Test
+    fun `a restore the Core refuses ends failed`() = runTest(dispatcher) {
+        coEvery { gateway.subscription(1842) } returns subscription(pendingInvoices = 1)
+        coEvery { gateway.recentPayments(1842, any()) } returns listOf(receipt(1, 100))
+        coEvery { gateway.restoreInternet(1842) } returns Result.failure(IllegalStateException("olt"))
+        viewModel.onIntent(SubscriptionHubIntent.Load(1842))
+        advanceUntilIdle()
+
+        viewModel.onIntent(SubscriptionHubIntent.RestoreService)
+        advanceUntilIdle()
+
+        verify { observability.recordWorkflowStep("wf-1", "restablecer_internet", any(), WorkflowStatus.FAILED) }
+        verify { observability.endWorkflow(WorkflowStatus.FAILED, any(), any(), "wf-1", "IllegalStateException") }
+    }
+
+    @Test
+    fun `a restore the rules forbid opens no flow`() = runTest(dispatcher) {
+        viewModel.onIntent(SubscriptionHubIntent.Load(1842))
+        advanceUntilIdle()
+
+        viewModel.onIntent(SubscriptionHubIntent.RestoreService)
+        advanceUntilIdle()
+
+        verify(exactly = 0) { observability.startWorkflow("servicio.restablecer", any(), any(), any(), any()) }
+    }
+
     private fun kotlinx.coroutines.test.TestScope.openChargeWith(method: String) {
         viewModel.onIntent(SubscriptionHubIntent.Load(1842))
         advanceUntilIdle()

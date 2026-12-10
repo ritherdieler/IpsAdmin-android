@@ -148,6 +148,9 @@ class SubscriptionHubViewModel(
         const val STEP_REGISTER_CHARGE = "registrar_cobro"
         const val STEP_APPROVE_APP_PROOF = "aprobar_comprobante_app"
         const val STEP_RESTORE_AFTER_CHARGE = "restablecer_servicio"
+        const val FLOW_RESTORE = "servicio.restablecer"
+        const val FLOW_RESTORE_CATEGORY = "service"
+        const val STEP_RESTORE_INTERNET = "restablecer_internet"
         const val RECENT_RECEIPTS = 12
         const val LOAD_ERROR = "No se pudo cargar la suscripción. Revisa tu conexión y vuelve a intentar."
         const val CHARGE_ERROR = "No se pudo registrar el cobro. Revisa tu conexión y vuelve a intentar."
@@ -324,10 +327,31 @@ class SubscriptionHubViewModel(
                 restoreHint(cut, pending)?.let { _events.emit(SubscriptionHubEvent.Message(it)) }
                 return@launch
             }
-            val restored = gateway.restoreInternet(subscription.id).isSuccess
+            val restored = restoreWithFlow(subscription.id, pending).isSuccess
             _events.emit(SubscriptionHubEvent.Message(if (restored) "Servicio restablecido" else "No se pudo restablecer el servicio"))
             if (restored) load(subscription.id)
         }
+    }
+
+    private suspend fun restoreWithFlow(subscriptionId: Int, pending: Int): Result<Unit> {
+        val flow = ObsFlowRun.start(
+            client = observability,
+            name = FLOW_RESTORE,
+            category = FLOW_RESTORE_CATEGORY,
+            context = mapOf("pendingReceipts" to pending),
+            correlationId = subscriptionId.toString(),
+        )
+        val result = try {
+            flow.step(STEP_RESTORE_INTERNET, isFailure = { it.isFailure }) { gateway.restoreInternet(subscriptionId) }
+        } catch (cancelled: CancellationException) {
+            flow.end(WorkflowStatus.INTERRUPTED)
+            throw cancelled
+        }
+        result.fold(
+            onSuccess = { flow.end(WorkflowStatus.SUCCESS) },
+            onFailure = { flow.end(WorkflowStatus.FAILED, errorCode = it::class.simpleName) },
+        )
+        return result
     }
 
     private fun openCharge() {
