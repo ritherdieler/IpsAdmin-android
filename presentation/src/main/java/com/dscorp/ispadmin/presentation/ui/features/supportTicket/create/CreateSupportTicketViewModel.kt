@@ -10,7 +10,10 @@ import com.dscorp.ispadmin.domain.model.ServiceStatus
 import com.dscorp.ispadmin.domain.model.SubscriptionFastSearchResponse
 import com.dscorp.ispadmin.presentation.ui.features.subscriptiondetail.hub.toTitleCase
 import com.dscorp.ispadmin.observability.ObsBreadcrumbCategory
+import com.dscorp.ispadmin.observability.ObsFlowRun
 import com.dscorp.ispadmin.observability.ObservabilityClient
+import com.dscorp.ispadmin.observability.WorkflowStatus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +28,9 @@ class CreateSupportTicketViewModel(
     private companion object {
         const val OBS_FEATURE = "support_ticket"
         const val OBS_SCREEN = "create_support_ticket"
+        const val FLOW_CREATE_TICKET = "ticket.crear"
+        const val STEP_CREATE_TICKET = "crear_ticket"
+        const val STEP_ASSIGN_TECHNICIAN = "asignar_tecnico"
     }
 
     private val _uiState = MutableStateFlow(CreateSupportTicketUiState())
@@ -290,12 +296,25 @@ class CreateSupportTicketViewModel(
                         placeName = state.selectedPlace?.name
                     )
 
-                    val created = repository.createTicket(ticketRequest)
+                    val flow = startCreateTicketFlow(state)
+                    val created = try {
+                        flow.step(STEP_CREATE_TICKET) { repository.createTicket(ticketRequest) }
+                    } catch (e: Exception) {
+                        endFailedCreateTicketFlow(flow, e)
+                        throw e
+                    }
                     val assignError = state.assigneeId?.let { assigneeId ->
                         runCatching {
-                            repository.assignSupportTicketToUser(created.id, AssistanceTicketStatus.ASSIGNED, assigneeId)
+                            flow.step(STEP_ASSIGN_TECHNICIAN) {
+                                repository.assignSupportTicketToUser(created.id, AssistanceTicketStatus.ASSIGNED, assigneeId)
+                            }
                         }.exceptionOrNull()?.let { "Ticket #${created.id} creado, pero no se pudo asignar" }
                     }
+                    flow.end(
+                        WorkflowStatus.SUCCESS,
+                        data = state.assigneeId?.let { mapOf("assigned" to (assignError == null)) }.orEmpty(),
+                        correlationId = created.id.toString(),
+                    )
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -325,6 +344,26 @@ class CreateSupportTicketViewModel(
                     )
                 }
             }
+        }
+    }
+
+    private fun startCreateTicketFlow(state: CreateSupportTicketUiState): ObsFlowRun = ObsFlowRun.start(
+        client = observabilityClient,
+        name = FLOW_CREATE_TICKET,
+        category = OBS_FEATURE,
+        context = mapOf(
+            "category" to state.category,
+            "isClient" to state.isClient,
+            "subscriptionId" to state.selectedSubscription?.id?.takeIf { state.isClient },
+            "withAssignee" to (state.assigneeId != null),
+        ),
+    )
+
+    private fun endFailedCreateTicketFlow(flow: ObsFlowRun, error: Exception) {
+        if (error is CancellationException) {
+            flow.end(WorkflowStatus.INTERRUPTED)
+        } else {
+            flow.end(WorkflowStatus.FAILED, errorCode = error::class.simpleName)
         }
     }
 
