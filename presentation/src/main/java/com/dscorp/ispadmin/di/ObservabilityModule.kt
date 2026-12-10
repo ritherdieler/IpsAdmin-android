@@ -20,6 +20,8 @@ import com.dscorp.ispadmin.observability.ObservabilityQualifiers
 import com.dscorp.ispadmin.observability.ObservabilityQueue
 import com.dscorp.ispadmin.observability.ObservabilityReplayConfig
 import com.dscorp.ispadmin.observability.ObservabilityReplaySender
+import com.dscorp.ispadmin.observability.ObservabilityDiscardCounter
+import com.dscorp.ispadmin.observability.SharedPreferencesDiscardCounter
 import com.dscorp.ispadmin.observability.ObservabilityScreenRecorder
 import com.dscorp.ispadmin.observability.ObservabilitySpanApi
 import com.dscorp.ispadmin.observability.ObservabilityTracer
@@ -92,6 +94,8 @@ val observabilityModule = module {
 
     single { ObservabilityWorkScheduler(androidContext()) } bind ObservabilityFlushScheduler::class
 
+    single<ObservabilityDiscardCounter> { SharedPreferencesDiscardCounter(androidContext()) }
+
     single { ObservabilityReplayConfig() }
 
     single { ObservabilityScreenRecorder(config = get()) }
@@ -116,7 +120,8 @@ val observabilityModule = module {
             workScheduler = get(),
             replaySender = get(),
             crashReporter = get(),
-            config = get()
+            config = get(),
+            discards = get()
         )
     }
 

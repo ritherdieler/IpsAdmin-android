@@ -29,7 +29,8 @@ class ObservabilityClient(
     private val replaySender: ObservabilityReplaySender? = null,
     private val crashReporter: ObsCrashReporter? = null,
     private val config: ObservabilityConfig = ObservabilityConfig(apiKey = apiKey),
-    private val coroutineScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val coroutineScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val discards: ObservabilityDiscardCounter = ObservabilityDiscardCounter.None
 ) {
 
     private val sessionIdRef = AtomicReference(UUID.randomUUID().toString())
@@ -274,7 +275,7 @@ class ObservabilityClient(
         if (apiKey.isBlank()) return
         if (!flushing.compareAndSet(false, true)) return
         try {
-            ObservabilityEventSender.flush(api, queue, gson, apiKey, batchSize)
+            ObservabilityEventSender.flush(api, queue, gson, apiKey, batchSize, discards)
         } finally {
             flushing.set(false)
         }

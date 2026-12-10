@@ -51,4 +51,5 @@ dependencies {
     testImplementation "io.mockk:mockk:1.13.9"
     testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:${rootProject.ext.coroutinesTestVersion}"
     testImplementation "com.google.truth:truth:${rootProject.ext.truthVersion}"
+    testImplementation "com.squareup.okhttp3:mockwebserver:${rootProject.ext.okhttpVersion}"
 }
