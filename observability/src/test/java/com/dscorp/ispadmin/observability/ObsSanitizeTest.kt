@@ -49,4 +49,23 @@ class ObsSanitizeTest {
         val result = ObsSanitize.sanitizeMap(input, sanitize = false)
         assertThat(result).containsEntry("password", "secret")
     }
+
+    @Test
+    fun `redacts email and spanish password keys`() {
+        val input = mapOf("email" to "ana@gigafiber.pe", "contraseña" to "secreto", "username" to "ana")
+
+        val result = ObsSanitize.sanitizeMap(input, sanitize = true)!!
+
+        assertThat(result).containsEntry("email", "[redacted]")
+        assertThat(result).containsEntry("contraseña", "[redacted]")
+        assertThat(result).containsEntry("username", "ana")
+    }
+
+    @Test
+    fun `recognizes sensitive field names`() {
+        assertThat(ObsSanitize.isSensitiveName("login_password")).isTrue()
+        assertThat(ObsSanitize.isSensitiveName("Contraseña")).isTrue()
+        assertThat(ObsSanitize.isSensitiveName("Usuario")).isFalse()
+        assertThat(ObsSanitize.isSensitiveName(null)).isFalse()
+    }
 }

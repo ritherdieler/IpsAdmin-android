@@ -105,7 +105,8 @@ class ObservabilityUiTracker(
             eventType = event.eventType,
             text = event.text,
             contentDescription = event.contentDescription,
-            className = event.className
+            className = event.className,
+            isPassword = event.isPassword
         ) ?: return
         uiCapture.capture(
             type = ObsUiEventType.TEXT_CHANGE,

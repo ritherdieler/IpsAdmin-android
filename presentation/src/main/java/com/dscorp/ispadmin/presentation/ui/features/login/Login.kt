@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,10 +46,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.dscorp.components.components.formfields.MyOutlinedTextField
 import com.dscorp.ispadmin.R
+import com.dscorp.ispadmin.observability.ObsReplayPrivacy
 import com.dscorp.ispadmin.observability.ObservabilityComposeText
 import com.dscorp.ispadmin.presentation.theme.MyTheme
-import com.dscorp.components.components.formfields.MyOutlinedTextField
 
 data class LoginForm(
     var username: String = "",
@@ -72,6 +74,13 @@ fun Login(
     var password by remember { mutableStateOf("") }
     var checkedState by remember { mutableStateOf(false) }
     var passwordVisible by remember { mutableStateOf(false) }
+    if (passwordVisible) {
+        // A visible password must never be recorded by the session replay.
+        DisposableEffect(Unit) {
+            val replayHold = ObsReplayPrivacy.hold()
+            onDispose { replayHold.release() }
+        }
+    }
     val userNameError by remember { derivedStateOf { username.isEmpty() } }
     val passwordError by remember { derivedStateOf { password.isEmpty() } }
 

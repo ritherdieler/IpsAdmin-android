@@ -41,4 +41,16 @@ class ObservabilityAccessibilityTextTest {
         assertThat(result?.target).isEqualTo("AndroidViewsHandler")
         assertThat(result?.value).isEqualTo("abc")
     }
+
+    @Test
+    fun `fromEvent no copia el texto de un campo de contrasena`() {
+        val result = ObservabilityAccessibilityText.fromEvent(
+            eventType = AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
+            text = listOf("secreto"),
+            contentDescription = null,
+            className = "android.widget.EditText",
+            isPassword = true
+        )
+        assertThat(result).isEqualTo(ObsTextChangePayload(target = "EditText", value = "[redacted]"))
+    }
 }

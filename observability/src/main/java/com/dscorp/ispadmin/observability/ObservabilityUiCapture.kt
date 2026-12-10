@@ -99,7 +99,7 @@ class ObservabilityUiCapture(
         val payload = LinkedHashMap<String, Any?>()
         payload["type"] = type
         if (!target.isNullOrBlank()) payload["target"] = target
-        if (value != null) payload["value"] = value
+        if (value != null) payload["value"] = if (isSensitiveText(type, target, data)) ObsSanitize.REDACTED else value
         payload.putAll(data)
         clientProvider.value.addBreadcrumb(
             category = ObsBreadcrumbCategory.UI,
@@ -107,6 +107,11 @@ class ObservabilityUiCapture(
             data = payload
         )
     }
+
+    // Typed text of a password-like field never leaves the device, whatever the payload sanitizing setting.
+    private fun isSensitiveText(type: String, target: String?, data: Map<String, Any?>): Boolean =
+        type == ObsUiEventType.TEXT_CHANGE &&
+            (ObsSanitize.isSensitiveName(target) || ObsSanitize.isSensitiveName(data["label"]?.toString()))
 
     companion object {
         const val DEFAULT_TEXT_CHANGE_DEBOUNCE_MS = 2000L

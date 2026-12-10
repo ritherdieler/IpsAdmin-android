@@ -113,8 +113,43 @@ class ObservabilityUiCaptureTest {
         assertThat(crumbs).hasSize(2)
         @Suppress("UNCHECKED_CAST")
         val textData = crumbs.first()["data"] as Map<String, Any?>
-        assertThat(textData["value"]).isEqualTo("nohacker")
+        assertThat(textData["value"]).isEqualTo("[redacted]")
         assertThat(crumbs.last()["message"]).isEqualTo(ObsUiEventType.CLICK)
+    }
+
+    @Test
+    fun `text_change de un campo de contrasena nunca lleva el texto aunque no se limpie el payload`() = runTest(testDispatcher) {
+        val uiCapture = capture()
+        uiCapture.capture(
+            type = ObsUiEventType.TEXT_CHANGE,
+            target = "login_password",
+            value = "secreto",
+            data = mapOf("source" to "compose", "tag" to "login_password", "label" to "Contraseña")
+        )
+        advanceTimeBy(2000L)
+        runCurrent()
+
+        @Suppress("UNCHECKED_CAST")
+        val data = uiCrumbs().single()["data"] as Map<String, Any?>
+        assertThat(data["value"]).isEqualTo("[redacted]")
+        assertThat(data.values).doesNotContain("secreto")
+    }
+
+    @Test
+    fun `text_change con etiqueta sensible se oculta aunque el target sea neutro`() = runTest(testDispatcher) {
+        val uiCapture = capture()
+        uiCapture.capture(
+            type = ObsUiEventType.TEXT_CHANGE,
+            target = "field_2",
+            value = "secreto",
+            data = mapOf("label" to "Contraseña")
+        )
+        advanceTimeBy(2000L)
+        runCurrent()
+
+        @Suppress("UNCHECKED_CAST")
+        val data = uiCrumbs().single()["data"] as Map<String, Any?>
+        assertThat(data["value"]).isEqualTo("[redacted]")
     }
 
     @Test
@@ -145,7 +180,7 @@ class ObservabilityUiCaptureTest {
         val workflowId = client.startWorkflow("login", "auth")
         store.clear()
         val uiCapture = capture()
-        uiCapture.capture(type = ObsUiEventType.TEXT_CHANGE, target = "password", value = "secret")
+        uiCapture.capture(type = ObsUiEventType.TEXT_CHANGE, target = "Usuario", value = "dscorp")
         advanceTimeBy(2000L)
         runCurrent()
 
@@ -153,7 +188,7 @@ class ObservabilityUiCaptureTest {
         val crumb = uiCrumbs().single()
         @Suppress("UNCHECKED_CAST")
         val data = crumb["data"] as Map<String, Any?>
-        assertThat(data["value"]).isEqualTo("secret")
+        assertThat(data["value"]).isEqualTo("dscorp")
         assertThat(data[ObsWorkflowTags.ID]).isEqualTo(workflowId)
     }
 }
