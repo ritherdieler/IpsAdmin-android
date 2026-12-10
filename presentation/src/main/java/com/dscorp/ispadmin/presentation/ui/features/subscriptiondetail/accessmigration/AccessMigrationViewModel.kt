@@ -8,6 +8,10 @@ import com.dscorp.ispadmin.domain.model.AccessMode
 import com.dscorp.ispadmin.domain.model.InstallationType
 import com.dscorp.ispadmin.domain.repository.AccessMigrationRepository
 import com.dscorp.ispadmin.domain.usecase.subscription.PollAccessMigrationUseCase
+import com.dscorp.ispadmin.observability.ObsFlowRun
+import com.dscorp.ispadmin.observability.ObservabilityClient
+import com.dscorp.ispadmin.observability.WorkflowStatus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,6 +25,7 @@ class AccessMigrationViewModel(
     private val repository: AccessMigrationRepository,
     private val pollAccessMigrationUseCase: PollAccessMigrationUseCase,
     private val mainImmediate: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val observability: ObservabilityClient? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AccessMigrationUiState())
@@ -62,8 +67,10 @@ class AccessMigrationViewModel(
         val subscriptionId = _uiState.value.subscriptionId ?: return
         migrateJob = viewModelScope.launch(mainImmediate) {
             _uiState.update { it.copy(isMigrating = true, errorMessage = null) }
-            val started = runCatching { repository.startMigration(subscriptionId) }
+            val flow = ObsFlowRun.start(observability, FLOW_MIGRATE, FLOW_CATEGORY, correlationId = subscriptionId.toString())
+            val started = runCatching { flow.step(STEP_START) { repository.startMigration(subscriptionId) } }
             val initial = started.getOrElse { error ->
+                endFailedFlow(flow, error)
                 _uiState.update {
                     it.copy(
                         isMigrating = false,
@@ -74,14 +81,21 @@ class AccessMigrationViewModel(
             }
             applyProgress(initial, keepMigrating = true)
             if (initial.done || initial.stage?.isTerminal() == true) {
+                endFlowAt(flow, initial)
                 return@launch
             }
-            val polled = pollAccessMigrationUseCase(subscriptionId) { progress ->
-                applyProgress(progress, keepMigrating = true)
+            val polled = flow.step(STEP_WAIT, isFailure = { it.isFailure }) {
+                pollAccessMigrationUseCase(subscriptionId) { progress ->
+                    applyProgress(progress, keepMigrating = true)
+                }
             }
             polled.fold(
-                onSuccess = { progress -> applyProgress(progress, keepMigrating = false) },
+                onSuccess = { progress ->
+                    endFlowAt(flow, progress)
+                    applyProgress(progress, keepMigrating = false)
+                },
                 onFailure = { error ->
+                    endFailedFlow(flow, error)
                     _uiState.update {
                         it.copy(
                             isMigrating = false,
@@ -90,6 +104,25 @@ class AccessMigrationViewModel(
                     }
                 },
             )
+        }
+    }
+
+    /** Success when the Core finished (done, quarantine); failed with the stage when it reverted or stranded. */
+    private fun endFlowAt(flow: ObsFlowRun, progress: AccessMigrationProgress) {
+        val stage = progress.stage
+        val data = stage?.let { mapOf("stage" to it.name) }.orEmpty()
+        if (stage?.isFailure() == true) {
+            flow.end(WorkflowStatus.FAILED, data = data, errorCode = stage.name.lowercase())
+        } else {
+            flow.end(WorkflowStatus.SUCCESS, data = data)
+        }
+    }
+
+    private fun endFailedFlow(flow: ObsFlowRun, error: Throwable) {
+        if (error is CancellationException) {
+            flow.end(WorkflowStatus.INTERRUPTED)
+        } else {
+            flow.end(WorkflowStatus.FAILED, errorCode = error::class.simpleName)
         }
     }
 
@@ -132,6 +165,10 @@ class AccessMigrationViewModel(
     }
 
     companion object {
+        private const val FLOW_MIGRATE = "acceso.migrar_pppoe"
+        private const val FLOW_CATEGORY = "access_migration"
+        private const val STEP_START = "iniciar_migracion"
+        private const val STEP_WAIT = "esperar_migracion"
         const val STRANDED_FALLBACK = "La migración falló y el CPE no responde"
         const val REVERTED_FALLBACK = "La migración falló y se revirtió"
     }

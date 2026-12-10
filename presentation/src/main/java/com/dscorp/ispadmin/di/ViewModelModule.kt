@@ -207,6 +207,7 @@ val viewModelModule = module {
             get(),
             get(),
             get<CoroutineDispatcher>(named("mainImmediate")),
+            observability = get(),
         )
     }
     viewModel { SupportTicketViewModel(get(), get(), get()) }
