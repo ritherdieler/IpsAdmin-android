@@ -198,6 +198,7 @@ val viewModelModule = module {
                 accessToken = { get<com.dscorp.ispadmin.data.datasource.remote.auth.TokenStore>().getAccessToken() },
             ),
             mainImmediate = get<CoroutineDispatcher>(named("mainImmediate")),
+            observability = get(),
         )
     }
     viewModel {

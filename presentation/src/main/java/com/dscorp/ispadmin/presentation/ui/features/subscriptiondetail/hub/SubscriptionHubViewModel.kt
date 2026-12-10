@@ -22,6 +22,9 @@ import com.dscorp.ispadmin.data.response.AssistanceTicketResponse
 import com.dscorp.ispadmin.presentation.ui.features.subscriptiondetail.ficha.canRestore
 import com.dscorp.ispadmin.presentation.ui.features.subscriptiondetail.ficha.offersRestore
 import com.dscorp.ispadmin.presentation.ui.features.subscriptiondetail.ficha.restoreHint
+import com.dscorp.ispadmin.observability.ObsFlowRun
+import com.dscorp.ispadmin.observability.ObservabilityClient
+import com.dscorp.ispadmin.observability.WorkflowStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -136,9 +139,15 @@ class SubscriptionHubViewModel(
     private val mainImmediate: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val today: () -> java.time.LocalDate = { java.time.LocalDate.now(FICHA_ZONE) },
     private val now: () -> java.time.Instant = { java.time.Instant.now() },
+    private val observability: ObservabilityClient? = null,
 ) : ViewModel() {
 
     private companion object {
+        const val FLOW_CHARGE = "pago.cobrar"
+        const val FLOW_CHARGE_CATEGORY = "payment"
+        const val STEP_REGISTER_CHARGE = "registrar_cobro"
+        const val STEP_APPROVE_APP_PROOF = "aprobar_comprobante_app"
+        const val STEP_RESTORE_AFTER_CHARGE = "restablecer_servicio"
         const val RECENT_RECEIPTS = 12
         const val LOAD_ERROR = "No se pudo cargar la suscripción. Revisa tu conexión y vuelve a intentar."
         const val CHARGE_ERROR = "No se pudo registrar el cobro. Revisa tu conexión y vuelve a intentar."
@@ -391,41 +400,63 @@ class SubscriptionHubViewModel(
         viewModelScope.launch(mainImmediate) {
             _uiState.update { it.copy(charge = charge.copy(isSubmitting = true, error = null)) }
             val draft = charge.draft
+            val flow = startChargeFlow(draft, subscription.id)
             val registered = try {
-                val proof = draft.proof
-                if (proof?.appProofId != null) {
-                    gateway.chargeWithAppProof(
-                        proofId = proof.appProofId,
-                        paymentIds = draft.selectedReceipts.mapNotNull { it.id } + draft.otherServiceFees.map { it.paymentId },
-                        payerName = draft.payerName.trim().ifEmpty { null },
-                        discount = draft.discountValue,
-                        reason = draft.discountReasonText.takeIf { draft.discountValue > 0 },
-                    )
-                    emptyList()
-                } else {
-                    gateway.registerCharge(draft.toBatch(collectorId))
-                }
+                registerChargeStep(flow, draft, collectorId)
             } catch (cancelled: CancellationException) {
+                flow.end(WorkflowStatus.INTERRUPTED)
                 throw cancelled
             } catch (error: Exception) {
                 val rejection = error as? CoreRejection
+                flow.end(WorkflowStatus.FAILED, errorCode = rejection?.let { "core_${it.status}" } ?: error::class.simpleName)
                 _uiState.update { it.copy(charge = charge.copy(isSubmitting = false, error = rejection?.message ?: CHARGE_ERROR)) }
                 // 409: someone else used or discarded a proof, or a new one arrived: show the current ones.
                 if (rejection?.status == 409) refreshPending(subscription.id)
                 return@launch
             }
             gateway.rememberMethod(draft.method)
-            val restored = restoreIfAsked(draft, subscription.id)
+            val restored = restoreIfAsked(flow, draft, subscription.id)
+            flow.end(WorkflowStatus.SUCCESS, data = restored?.let { mapOf("restored" to it) }.orEmpty())
             val receipt = chargeReceipt(draft, registered, _uiState.value.header?.name.orEmpty(), user, restored)
             _uiState.update { it.copy(charge = null, chargeReceipt = receipt) }
             load(subscription.id)
         }
     }
 
+    private fun startChargeFlow(draft: ChargeDraft, subscriptionId: Int): ObsFlowRun = ObsFlowRun.start(
+        client = observability,
+        name = FLOW_CHARGE,
+        category = FLOW_CHARGE_CATEGORY,
+        context = mapOf(
+            "receipts" to draft.selectedReceipts.size,
+            "method" to draft.method,
+            "withProof" to (draft.proof != null),
+            "restoreRequested" to (draft.restore && draft.canRestore),
+        ),
+        correlationId = subscriptionId.toString(),
+    )
+
+    private suspend fun registerChargeStep(flow: ObsFlowRun, draft: ChargeDraft, collectorId: Int): List<Payment> {
+        val proof = draft.proof
+        if (proof?.appProofId == null) {
+            return flow.step(STEP_REGISTER_CHARGE) { gateway.registerCharge(draft.toBatch(collectorId)) }
+        }
+        flow.step(STEP_APPROVE_APP_PROOF) {
+            gateway.chargeWithAppProof(
+                proofId = proof.appProofId,
+                paymentIds = draft.selectedReceipts.mapNotNull { it.id } + draft.otherServiceFees.map { it.paymentId },
+                payerName = draft.payerName.trim().ifEmpty { null },
+                discount = draft.discountValue,
+                reason = draft.discountReasonText.takeIf { draft.discountValue > 0 },
+            )
+        }
+        return emptyList()
+    }
+
     /** null when restoring was not asked; otherwise whether it worked. */
-    private suspend fun restoreIfAsked(draft: ChargeDraft, subscriptionId: Int): Boolean? {
+    private suspend fun restoreIfAsked(flow: ObsFlowRun, draft: ChargeDraft, subscriptionId: Int): Boolean? {
         if (!draft.restore || !draft.canRestore) return null
-        return gateway.restoreInternet(subscriptionId).isSuccess
+        return flow.step(STEP_RESTORE_AFTER_CHARGE, isFailure = { it.isFailure }) { gateway.restoreInternet(subscriptionId) }.isSuccess
     }
 
     private fun ChargeDraft.toBatch(collectorId: Int) = ChargeBatch(
