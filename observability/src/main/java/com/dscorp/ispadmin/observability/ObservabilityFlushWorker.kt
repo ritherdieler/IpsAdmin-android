@@ -18,6 +18,7 @@ class ObservabilityFlushWorker(
     private val gson: Gson by inject(ObservabilityQualifiers.gson)
     private val config: ObservabilityConfig by inject()
     private val discards: ObservabilityDiscardCounter by inject()
+    private val replaySender: ObservabilityReplaySender by inject()
 
     override suspend fun doWork(): Result {
         val outcome = runCatching {
@@ -30,7 +31,10 @@ class ObservabilityFlushWorker(
             )
         }.getOrDefault(ObsFlushOutcome.Retry(retryAfterMs = null))
         return when (outcome) {
-            ObsFlushOutcome.Delivered -> Result.success()
+            ObsFlushOutcome.Delivered -> {
+                val replaysDone = runCatching { replaySender.retryPending() }.getOrDefault(false)
+                if (replaysDone) Result.success() else Result.retry()
+            }
             is ObsFlushOutcome.Retry -> {
                 // WorkManager backoff starts at 30 s; waiting here first keeps the next
                 // attempt after the server's Retry-After.

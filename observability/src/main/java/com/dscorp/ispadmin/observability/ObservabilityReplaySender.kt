@@ -3,6 +3,7 @@ package com.dscorp.ispadmin.observability
 import com.google.gson.Gson
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
+import retrofit2.Response
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -14,7 +15,8 @@ class ObservabilityReplaySender(
     private val recorder: ObservabilityScreenRecorder,
     private val gson: Gson,
     private val apiKey: String,
-    private val config: ObservabilityReplayConfig
+    private val config: ObservabilityReplayConfig,
+    private val pendingStore: ObservabilityReplayStore? = null
 ) {
 
     private val sessionRef = AtomicReference<String?>(null)
@@ -44,27 +46,66 @@ class ObservabilityReplaySender(
             return null
         }
 
-        val body = payload.toRequestBody(JSON_MEDIA_TYPE)
-        val response = runCatching {
-            api.uploadReplay(
-                apiKey = apiKey,
-                contentEncoding = "gzip",
-                format = FORMAT,
-                sessionId = sessionId,
-                durationMs = snapshot.durationMs,
-                workflowId = workflowId?.takeIf { it.isNotBlank() },
-                body = body
-            )
-        }.getOrNull()
-
-        if (response == null || !response.isSuccessful) {
-            releaseSlot()
-            return null
+        val response = upload(sessionId, snapshot.durationMs, workflowId, payload)
+        when (disposition(response)) {
+            ObsHttpDisposition.DELIVERED -> {
+                recorder.clear()
+                return response?.body()?.id
+            }
+            ObsHttpDisposition.RETRY -> pendingStore?.let { store ->
+                runCatching {
+                    store.save(
+                        ObsPendingReplay(
+                            sessionId = sessionId,
+                            workflowId = workflowId?.takeIf { it.isNotBlank() },
+                            durationMs = snapshot.durationMs,
+                            payload = payload
+                        )
+                    )
+                }
+                recorder.clear()
+                return null
+            }
+            ObsHttpDisposition.DISCARD -> Unit
         }
-
-        recorder.clear()
-        return response.body()?.id
+        releaseSlot()
+        return null
     }
+
+    /**
+     * Uploads replays saved while obs-hub was unreachable, oldest first. Returns false when
+     * a retryable failure stops the run, so the caller can try again later.
+     */
+    suspend fun retryPending(): Boolean {
+        val store = pendingStore ?: return true
+        if (apiKey.isBlank()) return true
+        for (replay in runCatching { store.list() }.getOrDefault(emptyList())) {
+            val response = upload(replay.sessionId, replay.durationMs, replay.workflowId, replay.payload)
+            if (disposition(response) == ObsHttpDisposition.RETRY) return false
+            runCatching { store.remove(replay.id) }
+        }
+        return true
+    }
+
+    private suspend fun upload(
+        sessionId: String,
+        durationMs: Long,
+        workflowId: String?,
+        payload: ByteArray
+    ): Response<ObsReplayUploadResponse>? = runCatching {
+        api.uploadReplay(
+            apiKey = apiKey,
+            contentEncoding = "gzip",
+            format = FORMAT,
+            sessionId = sessionId,
+            durationMs = durationMs,
+            workflowId = workflowId?.takeIf { it.isNotBlank() },
+            body = payload.toRequestBody(JSON_MEDIA_TYPE)
+        )
+    }.getOrNull()
+
+    private fun disposition(response: Response<*>?): ObsHttpDisposition =
+        response?.let { ObsHttpDisposition.of(it.code()) } ?: ObsHttpDisposition.RETRY
 
     @Synchronized
     private fun reserveSlot(sessionId: String): Boolean {

@@ -275,7 +275,8 @@ class ObservabilityClient(
         if (apiKey.isBlank()) return
         if (!flushing.compareAndSet(false, true)) return
         try {
-            ObservabilityEventSender.flush(api, queue, gson, apiKey, batchSize, discards)
+            val delivered = ObservabilityEventSender.flush(api, queue, gson, apiKey, batchSize, discards)
+            if (delivered) runCatching { replaySender?.retryPending() }
         } finally {
             flushing.set(false)
         }

@@ -3,6 +3,7 @@ package com.dscorp.ispadmin.di
 import com.dscorp.ispadmin.BuildConfig
 import com.dscorp.ispadmin.observability.AppObsAppInfo
 import com.dscorp.ispadmin.observability.AppObsUserProvider
+import com.dscorp.ispadmin.observability.FileObservabilityReplayStore
 import com.dscorp.ispadmin.observability.FirebaseObsCrashReporter
 import com.dscorp.ispadmin.observability.ObsAppInfo
 import com.dscorp.ispadmin.observability.ObsCrashReporter
@@ -33,6 +34,7 @@ import com.dscorp.ispadmin.observability.ObservabilityComposeText
 import com.dscorp.ispadmin.observability.ObservabilityUiCapture
 import com.dscorp.ispadmin.observability.ObservabilityUiTracker
 import com.google.gson.Gson
+import java.io.File
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import org.koin.android.ext.koin.androidContext
@@ -106,7 +108,11 @@ val observabilityModule = module {
             recorder = get(),
             gson = get(ObservabilityQualifiers.gson),
             apiKey = get<ObservabilityConfig>().apiKey,
-            config = get()
+            config = get(),
+            pendingStore = FileObservabilityReplayStore(
+                directory = File(androidContext().filesDir, "observability/replays"),
+                maxTotalBytes = get<ObservabilityReplayConfig>().pendingReplaysMaxBytes
+            )
         )
     }
 
