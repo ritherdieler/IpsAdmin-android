@@ -65,6 +65,7 @@ class ObservabilityClient(
         category: String,
         context: Map<String, Any?> = emptyMap(),
         workflowId: String? = null,
+        correlationId: String? = null,
     ): String = synchronized(workflowLock) {
         if (activeWorkflow.get() != null) {
             endWorkflowLocked(WorkflowStatus.INTERRUPTED, reason = "replaced_by_new_workflow")
@@ -74,7 +75,8 @@ class ObservabilityClient(
             name = name,
             category = category,
             context = ObsSanitize.sanitizeMap(context, config.sanitizePayloads) ?: emptyMap(),
-            startedAt = System.currentTimeMillis()
+            startedAt = System.currentTimeMillis(),
+            correlationId = correlationId?.takeIf { it.isNotBlank() }
         )
         activeWorkflow.set(workflow)
         addBreadcrumb(
@@ -87,10 +89,44 @@ class ObservabilityClient(
                 eventType = "workflow_start",
                 severity = "info",
                 message = name,
+                correlationId = workflow.correlationId,
                 tags = ObsWorkflowTags.active(workflow)
             )
         )
         workflow.id
+    }
+
+    /**
+     * Sends a finished step of [workflowId] as an `info` log with its `action` and duration.
+     * Does nothing when that flow is no longer the active one.
+     */
+    fun recordWorkflowStep(
+        workflowId: String,
+        action: String,
+        durationMs: Long,
+        status: WorkflowStatus
+    ) {
+        val workflow = activeWorkflow.get()?.takeIf { it.id == workflowId } ?: return
+        val stepTags = mapOf(
+            ObsWorkflowTags.ACTION to action,
+            ObsWorkflowTags.STEP_STATUS to status.wireValue
+        )
+        addBreadcrumb(
+            category = ObsBreadcrumbCategory.WORKFLOW,
+            message = action,
+            data = ObsWorkflowTags.active(workflow) + stepTags
+        )
+        enqueue(
+            buildEvent(
+                eventType = "log",
+                severity = "info",
+                message = action,
+                durationMs = durationMs,
+                correlationId = workflow.correlationId,
+                tags = stepTags,
+                workflowOverride = workflow
+            )
+        )
     }
 
     fun workflowStep(message: String, data: Map<String, Any?> = emptyMap()) {
@@ -103,20 +139,28 @@ class ObservabilityClient(
         )
     }
 
+    /**
+     * Closes the active flow. With [workflowId] it closes only that flow; [errorCode] is the
+     * business rejection code (contract: `context.errorCode`, never `errorType`).
+     */
     fun endWorkflow(
         status: WorkflowStatus,
         reason: String? = null,
-        data: Map<String, Any?> = emptyMap()
+        data: Map<String, Any?> = emptyMap(),
+        workflowId: String? = null,
+        errorCode: String? = null
     ) {
         synchronized(workflowLock) {
-            endWorkflowLocked(status, reason, data)
+            if (workflowId != null && activeWorkflow.get()?.id != workflowId) return
+            endWorkflowLocked(status, reason, data, errorCode)
         }
     }
 
     private fun endWorkflowLocked(
         status: WorkflowStatus,
         reason: String? = null,
-        data: Map<String, Any?> = emptyMap()
+        data: Map<String, Any?> = emptyMap(),
+        errorCode: String? = null
     ) {
         val workflow = activeWorkflow.get() ?: return
         val closedTags = ObsWorkflowTags.closed(workflow, status) + data
@@ -131,8 +175,11 @@ class ObservabilityClient(
                 eventType = "workflow_end",
                 severity = "info",
                 message = reason ?: status.wireValue,
+                durationMs = System.currentTimeMillis() - workflow.startedAt,
+                correlationId = workflow.correlationId,
                 tags = closedTags,
-                workflowOverride = workflow
+                workflowOverride = workflow,
+                extraContext = errorCode?.let { mapOf(ObsWorkflowTags.ERROR_CODE to it) }
             )
         )
     }
@@ -295,12 +342,13 @@ class ObservabilityClient(
         correlationId: String? = null,
         tags: Map<String, Any?>? = null,
         replayId: Long? = null,
-        workflowOverride: ObsWorkflow? = null
+        workflowOverride: ObsWorkflow? = null,
+        extraContext: Map<String, Any?>? = null
     ): ObsEventDto {
         val workflow = workflowOverride ?: activeWorkflow.get()
         val mergedTags = mergeWorkflowTags(tags, workflow)
         val context = workflow?.let {
-            ObsSanitize.sanitizeMap(ObsWorkflowTags.contextSnapshot(it), config.sanitizePayloads)
+            ObsSanitize.sanitizeMap(ObsWorkflowTags.contextSnapshot(it) + extraContext.orEmpty(), config.sanitizePayloads)
         }
         return ObsEventDto(
             eventType = eventType,
