@@ -42,11 +42,6 @@
             </intent-filter>
         </activity>
         
-        <activity
-            android:name=".presentation.ui.features.migration.MigrationActivity"
-            android:exported="false"
-            android:theme="@style/Theme.IpsAdmin" />
-
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${MAPS_API_KEY}" />

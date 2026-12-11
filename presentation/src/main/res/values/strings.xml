@@ -251,8 +251,6 @@
     <string name="monthly_receipts_resume">Resumen de ingresos</string>
     <string name="monthly_collects_history">Recaudación por mes</string>
     <string name="migrate_to_fiber">Migrar a fibra óptica</string>
-    <string name="title_activity_migration">MigrationActivity</string>
-    <string name="title_activity_migration_acitivty">MigrationAcitivty</string>
     <!-- Strings used for fragments for navigation -->
     <string name="first_fragment_label">First Fragment</string>
     <string name="second_fragment_label">Second Fragment</string>
