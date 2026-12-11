@@ -2,7 +2,6 @@ plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
     id 'kotlin-kapt'
-    id 'androidx.navigation.safeargs'
     id 'com.google.gms.google-services'
     id 'com.google.firebase.crashlytics'
     id 'com.google.android.libraries.mapsplatform.secrets-gradle-plugin'
@@ -58,7 +57,6 @@ android {
             versionNameSuffix "-dev"
             manifestPlaceholders += [MAPS_API_KEY: mapsApiKeyDev]
             buildConfigField "boolean", "HAS_MAPS_API_KEY", (!mapsApiKeyDev.isEmpty()).toString()
-            buildConfigField 'boolean', 'SKIP_VERSION_CHECK', 'true'
             buildConfigField 'String', "FIRE_BASE_URL", '"https://fcm.googleapis.com"'
             buildConfigField 'String', "BASE_URL", '"http://127.0.0.1:8080/ispadmin/"'
             buildConfigField 'String', "OBS_BASE_URL", '"http://127.0.0.1:8080/ispadmin/"'
@@ -70,7 +68,6 @@ android {
             dimension "environment"
             manifestPlaceholders += [MAPS_API_KEY: mapsApiKeyProd]
             buildConfigField "boolean", "HAS_MAPS_API_KEY", (!mapsApiKeyProd.isEmpty()).toString()
-            buildConfigField 'boolean', 'SKIP_VERSION_CHECK', 'false'
             buildConfigField 'String', "FIRE_BASE_URL", '"https://fcm.googleapis.com"'
             buildConfigField 'String', "BASE_URL", '"https://api.gigafiberperu.tech/ispadmin/"'
             buildConfigField 'String', "OBS_BASE_URL", '"https://hub-api.gigafiberperu.tech/"'
@@ -82,7 +79,6 @@ android {
             dimension "environment"
             manifestPlaceholders += [MAPS_API_KEY: mapsApiKeyProd]
             buildConfigField "boolean", "HAS_MAPS_API_KEY", (!mapsApiKeyProd.isEmpty()).toString()
-            buildConfigField 'boolean', 'SKIP_VERSION_CHECK', 'false'
             buildConfigField 'String', "FIRE_BASE_URL", '"https://fcm.googleapis.com"'
             buildConfigField 'String', "BASE_URL", '"https://api-staging.gigafiberperu.tech/ispadmin-staging/"'
             buildConfigField 'String', "OBS_BASE_URL", '"https://hub-api.gigafiberperu.tech/"'
@@ -142,10 +138,6 @@ android {
         compose true
     }
 
-    composeOptions {
-        kotlinCompilerExtensionVersion rootProject.ext.composeCompilerVersion
-    }
-
     testOptions {
         unitTests {
             includeAndroidResources = true
@@ -165,9 +157,6 @@ dependencies {
     implementation project(':domain')
     implementation project(':data')
 
-    // Accompanist
-    implementation "com.google.accompanist:accompanist-permissions:${rootProject.ext.accompanistVersion}"
-    
     // AndroidX Core
     implementation "androidx.core:core-ktx:${rootProject.ext.coreKtxVersion}"
     implementation "androidx.appcompat:appcompat:${rootProject.ext.appCompatVersion}"
@@ -239,9 +228,6 @@ dependencies {
     // Activity
     implementation "androidx.activity:activity-ktx:${rootProject.ext.composeActivityVersion}"
     
-    // Herramientas de debug
-    implementation "com.facebook.stetho:stetho:${rootProject.ext.stethoVersion}"
-    
     // Firebase
     implementation "com.google.firebase:firebase-crashlytics-ktx:${rootProject.ext.firebaseCrashlyticsVersion}"
     implementation "com.google.firebase:firebase-analytics-ktx:${rootProject.ext.firebaseAnalyticsVersion}"
@@ -254,7 +240,6 @@ dependencies {
     implementation "io.coil-kt.coil3:coil-network-okhttp:${rootProject.ext.coilVersion}"
     
     // Componentes de UI
-    implementation "com.facebook.shimmer:shimmer:${rootProject.ext.shimmerVersion}"
     implementation "com.airbnb.android:lottie:${rootProject.ext.lottieVersion}"
     implementation "androidx.core:core-splashscreen:${rootProject.ext.coreSplashscreenVersion}"
     

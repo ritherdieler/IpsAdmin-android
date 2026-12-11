@@ -31,7 +31,3 @@ fun InstallationOrderDto.toDomain(): InstallationOrder {
         seller = seller?.toDomain(),
     )
 }
-
-fun main() {
-    println("gigafiber2026".encryptWithSHA384())
-}

@@ -4,17 +4,11 @@ buildscript {
     // Aplicar versions.gradle primero
     apply from: 'versions.gradle'
     
-    ext {
-        kotlin_version = '2.1.0'
-        nav_version = "2.5.3"
-    }
     dependencies {
         classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:${rootProject.ext.kotlinVersion}"
-        classpath "androidx.navigation:navigation-safe-args-gradle-plugin:${rootProject.ext.navigationVersion}"
         classpath 'com.google.gms:google-services:4.4.2'
         classpath 'com.google.firebase:firebase-crashlytics-gradle:3.0.3'
         classpath "com.android.tools.build:gradle:${rootProject.ext.gradleVersion}"
-        classpath "org.jetbrains.compose:compose-gradle-plugin:1.5.0"
     }
     repositories {
         google()

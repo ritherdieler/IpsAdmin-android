@@ -44,7 +44,6 @@ import com.dscorp.ispadmin.data.apirequestmodel.UpdateSubscriptionPlanBody
 import com.dscorp.ispadmin.data.response.AdministrativeOnuResponse
 import com.dscorp.ispadmin.data.response.AssistanceTicketResponse
 import com.dscorp.ispadmin.data.response.AssistanceTicketStatus
-import com.facebook.stetho.inspector.elements.Descriptor
 import com.dscorp.ispadmin.data.apirequestmodel.RescheduleTicketRequest
 /**
  * Created by Sergio Carrillo Diestra on 25/12/2022.

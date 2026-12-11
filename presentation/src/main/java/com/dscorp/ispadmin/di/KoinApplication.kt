@@ -12,7 +12,6 @@ import com.dscorp.ispadmin.observability.ObservabilityConnectivityMonitor
 import com.dscorp.ispadmin.observability.ObservabilityCrashHandler
 import com.dscorp.ispadmin.observability.ObservabilityTracer
 import com.example.data2.data.di.fileStorageModule
-import com.facebook.stetho.Stetho
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.analytics.ktx.analytics
 import com.google.firebase.crashlytics.FirebaseCrashlytics
@@ -29,9 +28,7 @@ class KoinApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
-        if (BuildConfig.FLAVOR == DEV_FLAVOR) {
-            Stetho.initializeWithDefaults(this)
-        } else {
+        if (BuildConfig.FLAVOR != DEV_FLAVOR) {
             deleteDatabase(LEGACY_CHUCKER_DATABASE)
         }
         firebaseAnalytics = Firebase.analytics
