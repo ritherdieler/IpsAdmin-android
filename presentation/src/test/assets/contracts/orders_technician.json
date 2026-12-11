@@ -1,0 +1,89 @@
+{
+  "content": [
+    {
+      "id": 6,
+      "customerFirstName": "texto customerFirstName",
+      "customerLastName": "texto customerLastName",
+      "customerAddress": "texto customerAddress",
+      "customerPhone": "90000000",
+      "customerDni": "90000000",
+      "status": "EN_CURSO",
+      "scheduledDate": "2026-03-10T04:00:00",
+      "seller": {
+        "id": 194,
+        "name": "texto name",
+        "lastName": "texto lastName",
+        "type": "SECRETARY",
+        "username": "texto username",
+        "verified": true,
+        "email": "user@example.com",
+        "phone": "900000000",
+        "dni": "90000000",
+        "obsSessionToken": null,
+        "accessToken": null,
+        "refreshToken": null
+      },
+      "assignedBy": {
+        "id": 194,
+        "name": "texto name",
+        "lastName": "texto lastName",
+        "type": "SECRETARY",
+        "username": "texto username",
+        "verified": true,
+        "email": "user@example.com",
+        "phone": "900000000",
+        "dni": "90000000",
+        "obsSessionToken": null,
+        "accessToken": null,
+        "refreshToken": null
+      },
+      "technician": {
+        "id": 240,
+        "name": "texto name",
+        "lastName": "texto lastName",
+        "type": "TECHNICIAN",
+        "username": "texto username",
+        "verified": true,
+        "email": "user@example.com",
+        "phone": "900000000",
+        "dni": "90000000",
+        "obsSessionToken": null,
+        "accessToken": null,
+        "refreshToken": null
+      },
+      "place": {
+        "id": 2,
+        "name": "texto name",
+        "latitude": null,
+        "longitude": null,
+        "area": null
+      },
+      "createdAt": "2026-03-11T09:44:30"
+    }
+  ],
+  "pageable": {
+    "sort": {
+      "empty": false,
+      "unsorted": false,
+      "sorted": true
+    },
+    "offset": 0,
+    "pageNumber": 0,
+    "pageSize": 50,
+    "paged": true,
+    "unpaged": false
+  },
+  "totalElements": 1,
+  "totalPages": 1,
+  "last": true,
+  "number": 0,
+  "sort": {
+    "empty": false,
+    "unsorted": false,
+    "sorted": true
+  },
+  "size": 50,
+  "numberOfElements": 1,
+  "first": true,
+  "empty": false
+}

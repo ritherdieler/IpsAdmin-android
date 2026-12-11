@@ -1,0 +1,14 @@
+{
+  "id": 1,
+  "name": "texto name",
+  "lastName": "texto lastName",
+  "type": "ADMIN",
+  "username": "texto username",
+  "verified": true,
+  "email": "user@example.com",
+  "phone": "900000000",
+  "dni": "90000000",
+  "obsSessionToken": "test-obsSessionToken",
+  "accessToken": "test-accessToken",
+  "refreshToken": "test-refreshToken"
+}

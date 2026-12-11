@@ -127,7 +127,7 @@ android {
         }
         test {
             resources {
-                srcDirs 'src\\test\\assets'
+                srcDirs 'src/test/assets'
             }
         }
     }

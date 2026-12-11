@@ -1,0 +1,50 @@
+{
+  "asOf": "2026-12-11T10:33:04",
+  "collections": {
+    "today": {
+      "amount": 0.0,
+      "count": 0
+    },
+    "sameWeekdayLastWeek": {
+      "amount": 0.0,
+      "count": 0
+    },
+    "lastWeekDate": "2026-12-04",
+    "monthToDate": {
+      "amount": 0.0,
+      "count": 0
+    },
+    "previousMonthToDate": {
+      "amount": 0.0,
+      "count": 0
+    },
+    "daily": [
+      {
+        "date": "2026-12-01",
+        "amount": 0,
+        "count": 0
+      }
+    ]
+  },
+  "subscriptions": {
+    "active": 776,
+    "cutOff": 1
+  },
+  "overdue": {
+    "amount": 41757.57,
+    "count": 768
+  },
+  "cut": {
+    "nextCutDate": "2026-12-16",
+    "candidates": 698,
+    "automatic": false
+  },
+  "owingTwoMonths": {
+    "count": 0,
+    "top": []
+  },
+  "tickets": {
+    "pending": 8,
+    "highPriority": 1
+  }
+}

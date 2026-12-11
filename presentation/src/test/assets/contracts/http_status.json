@@ -1,0 +1,13 @@
+{
+  "login_ok": 200,
+  "login_wrong_password": 404,
+  "check_version": 200,
+  "dashboard_home": 200,
+  "tickets_pending": 200,
+  "tickets_reopen": 200,
+  "tickets_assigned": 200,
+  "tickets_in_progress": 200,
+  "tickets_closed": 200,
+  "orders_technician": 200,
+  "token_refresh": 200
+}
