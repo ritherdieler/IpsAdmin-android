@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Turns raw staging responses into fixtures that are safe to commit.
 
-Keeps the shape (keys, types, nulls, enums, dates, ids, amounts) and replaces everything that
-could identify a person or grant access: free text, digit strings (DNI, phones), coordinates,
-URLs and tokens. Lists are cut to a few items that together show every field filled in.
+Keeps the shape (keys, types, nulls, dates, ids, amounts) and the text of a short list of enum-like
+keys; replaces every other string, plus phone/document numbers, coordinates, URLs and tokens. Lists are cut to a few items that together show every field filled in.
 """
 import json
 import re
@@ -11,20 +10,23 @@ import sys
 from pathlib import Path
 
 MAX_ITEMS = 4
-ENUM = re.compile(r"^[A-Z][A-Z0-9_]*$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$")
 TIME = re.compile(r"^\d{2}:\d{2}(:\d{2})?$")
-# Free-text values that are product vocabulary, not personal data: kept so the fixtures stay realistic.
-KEEP_KEYS = {"category", "priority", "versionname", "origin", "preferredslot"}
-COORD = re.compile(r"(^|_)(lat|lng|lon|latitude|longitude)$", re.I)
+# The only keys whose text is kept: enums and product vocabulary, never something a person typed about themselves.
+# Every other string is replaced, whatever it looks like (a name in capitals looks just like an enum).
+KEEP_KEYS = {"status", "type", "origin", "preferredslot", "priority", "category", "versionname"}
+COORD = re.compile(r"(lat|lng|lon|latitude|longitude)$", re.I)
+DOCUMENT = re.compile(r"(phone|dni|ruc|document|celular|telefono)", re.I)
 
 
 def clean_string(key: str, value: str) -> str:
     low = key.lower()
     if "token" in low or low == "password":
         return f"test-{key}"
-    if value == "" or low in KEEP_KEYS or ENUM.match(value) or DATE.match(value) or TIME.match(value):
+    if value == "" or low in KEEP_KEYS or DATE.match(value) or TIME.match(value):
         return value
+    if COORD.search(key):
+        return "-11.1" if "lat" in low else "-77.6"
     if low == "email":
         return "user@example.com"
     if low == "ip" or low.endswith("ipaddress"):
@@ -33,9 +35,15 @@ def clean_string(key: str, value: str) -> str:
         return "https://example.com/" + low
     if value.isdigit():
         return "9" + "0" * (len(value) - 1)
-    if COORD.search(key):
-        return "-11.1"
     return f"texto {key}"
+
+
+def clean_number(key: str, value):
+    if COORD.search(key):
+        return -11.1 if "lat" in key.lower() else -77.6
+    if DOCUMENT.search(key) and isinstance(value, int):
+        return int("9" + "0" * (len(str(abs(value))) - 1))
+    return value
 
 
 def filled(item) -> frozenset:
@@ -61,8 +69,8 @@ def clean(value, key=""):
         return [clean(item, key) for item in pick(value)]
     if isinstance(value, str):
         return clean_string(key, value)
-    if isinstance(value, float) and COORD.search(key):
-        return -11.1 if "lat" in key.lower() else -77.6
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return clean_number(key, value)
     return value
 
 

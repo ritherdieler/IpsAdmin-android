@@ -20,7 +20,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
-import java.util.TimeZone
 
 /**
  * Reads real staging answers (recorded and sanitized by scripts/record-contract-fixtures.sh) with the
@@ -152,11 +151,4 @@ class StagingContractTest {
 
     private fun fixture(name: String): String =
         checkNotNull(javaClass.getResource("/contracts/$name")) { "missing fixture $name" }.readText()
-
-    private companion object {
-        init {
-            // Dates in the fixtures carry their own offset; this only keeps failure messages stable.
-            TimeZone.setDefault(TimeZone.getTimeZone("America/Lima"))
-        }
-    }
 }

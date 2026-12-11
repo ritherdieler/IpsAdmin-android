@@ -5,8 +5,9 @@
 #
 #   E2E_USER=<staff user> E2E_PASSWORD=<password> ./scripts/record-contract-fixtures.sh
 #
-# Only reads data, apart from the login and token refresh themselves. Raw responses stay in a
-# temp dir outside the repo; only sanitized JSON (no names, phones, addresses or tokens) is kept.
+# Only reads data, apart from the login and token refresh themselves. Raw responses go to a temp
+# dir outside the repo that is deleted on exit; only sanitized JSON (no names, phones, addresses
+# or tokens) is kept. Re-recording changes the values StagingContractTest pins: update it too.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -14,7 +15,12 @@ API_BASE="${API_BASE:-https://api-staging.gigafiberperu.tech/ispadmin-staging}"
 E2E_USER="${E2E_USER:?set E2E_USER}"
 E2E_PASSWORD="${E2E_PASSWORD:?set E2E_PASSWORD}"
 OUT="$ROOT/presentation/src/test/assets/contracts"
-RAW="${RAW_DIR:-$(mktemp -d)}"
+# Raw answers hold real names, phones and tokens: they are deleted on exit unless RAW_DIR asks to keep them.
+if [[ -n "${RAW_DIR:-}" ]]; then RAW="$RAW_DIR"; else RAW="$(mktemp -d)"; trap 'rm -rf "$RAW"' EXIT; fi
+case "$API_BASE" in
+  *staging*) ;;
+  *) [[ "${ALLOW_NON_STAGING:-}" == 1 ]] || { echo "API_BASE is not a staging host; set ALLOW_NON_STAGING=1 to record from it" >&2; exit 2; } ;;
+esac
 mkdir -p "$OUT" "$RAW"
 : > "$RAW/.statuses"
 
@@ -64,5 +70,5 @@ record token_refresh POST users/token/refresh "$REFRESH_BODY"
 python3 -c 'import json,sys
 print(json.dumps(dict((n, int(c)) for n, c in (l.split() for l in open(sys.argv[1]))), indent=2))' "$RAW/.statuses" > "$RAW/http_status.json"
 python3 "$ROOT/scripts/sanitize_contract_fixtures.py" "$RAW" "$OUT"
-echo "raw: $RAW"
+[[ -n "${RAW_DIR:-}" ]] && echo "raw (not sanitized, delete when done): $RAW"
 echo "sanitized: $OUT"
