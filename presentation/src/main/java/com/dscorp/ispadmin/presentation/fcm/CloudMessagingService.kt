@@ -71,9 +71,12 @@ class CloudMessagingService : FirebaseMessagingService() {
             notificationManager.createNotificationChannel()
 
             // Procesar el mensaje usando el handler apropiado
-            val handler = messageHandlerRegistry.getHandler(fcmMessage.type)
-
-            handler?.handleMessage(fcmMessage, remoteMessage)
+            val type = fcmMessage.type
+            if (type == null) {
+                Log.w(TAG, "Push ignored: missing or unknown type")
+            } else {
+                messageHandlerRegistry.getHandler(type)?.handleMessage(fcmMessage, remoteMessage)
+            }
         }
 
         remoteMessage.notification?.let {
@@ -97,7 +100,8 @@ class CloudMessagingService : FirebaseMessagingService() {
  */
 data class FcmMessage(
     val title: String,
-    val type: FcmMessageType,
+    /** Null when the Core sends a type this version does not know (Gson leaves it unset). */
+    val type: FcmMessageType?,
     val message: String,
     val id: String,
     val data: Any,
@@ -110,7 +114,8 @@ data class FcmMessage(
  */
 enum class FcmMessageType {
     PAYMENT, ADVERTISING, GENERAL, INFO, ASSISTANCE_TICKET, PAYMENT_CRITICAL,
-    PAYMENT_WARNING, PAYMENT_INFO, PAYMENT_SUCCESS, APP_MANAGEMENT, INSTALLATION_ORDER, TECHNICIAN_ASSIGNED_INSTALLATION_ORDER, SALES_ASSIGNED_INSTALLATION_ORDER, SALES_CLOSED_INSTALLATION_ORDER
+    PAYMENT_WARNING, PAYMENT_INFO, PAYMENT_SUCCESS, APP_MANAGEMENT, INSTALLATION_ORDER, TECHNICIAN_ASSIGNED_INSTALLATION_ORDER, SALES_ASSIGNED_INSTALLATION_ORDER, SALES_CLOSED_INSTALLATION_ORDER,
+    WHATSAPP_INBOUND
 }
 
 // Keys para la gestión de acciones
@@ -356,7 +361,8 @@ class DefaultNotificationHandler(private val service: CloudMessagingService) : M
             FcmMessageType.PAYMENT_CRITICAL,
             FcmMessageType.PAYMENT_WARNING,
             FcmMessageType.PAYMENT_INFO,
-            FcmMessageType.PAYMENT_SUCCESS
+            FcmMessageType.PAYMENT_SUCCESS,
+            FcmMessageType.WHATSAPP_INBOUND
         )
     }
 
