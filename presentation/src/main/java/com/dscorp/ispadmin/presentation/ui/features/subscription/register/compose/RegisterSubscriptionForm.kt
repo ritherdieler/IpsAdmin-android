@@ -1,5 +1,6 @@
 package com.dscorp.ispadmin.presentation.ui.features.subscription.register.compose
 
+import com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.ReferrerOption
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
@@ -136,6 +137,8 @@ fun RegisterSubscriptionForm(
     formState: RegisterSubscriptionState,
     onIntent: (RegisterSubscriptionIntent) -> Unit = {},
     onFacadePhotoClick: () -> Unit = {},
+    /** Sheet that finds the referrer: (onPicked, onDismiss). The screen wires the search ViewModel. */
+    referrerSearch: @Composable (onPicked: (ReferrerOption) -> Unit, onDismiss: () -> Unit) -> Unit = { _, _ -> },
 ) {
     val form = formState.registerSubscriptionForm
     val missingFields = when (formState.wizardStep) {
@@ -181,6 +184,7 @@ fun RegisterSubscriptionForm(
     ) {
         val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
         var napPickerOpen by rememberSaveable { mutableStateOf(false) }
+        var referrerSearchOpen by rememberSaveable { mutableStateOf(false) }
         Box(Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             RegisterWizardHeader(
@@ -273,6 +277,13 @@ fun RegisterSubscriptionForm(
                                             onIntent(RegisterSubscriptionIntent.ChooseManualLocationClicked)
                                         },
                                     )
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    AcquisitionChannelSection(
+                                        form = form,
+                                        enabled = !formState.isLoading,
+                                        onIntent = onIntent,
+                                        onOpenReferrerSearch = { referrerSearchOpen = true },
+                                    )
                                 }
 
                                 RegisterSubscriptionWizardStep.INSTALLATION -> ServiceStepContent(
@@ -362,6 +373,12 @@ fun RegisterSubscriptionForm(
                     form = form,
                     onSelect = { onIntent(RegisterSubscriptionIntent.NapBoxSelected(it)); napPickerOpen = false },
                     onDismiss = { napPickerOpen = false },
+                )
+            }
+            if (referrerSearchOpen) {
+                referrerSearch(
+                    { referrer -> onIntent(RegisterSubscriptionIntent.ReferrerSelected(referrer)); referrerSearchOpen = false },
+                    { referrerSearchOpen = false },
                 )
             }
         }

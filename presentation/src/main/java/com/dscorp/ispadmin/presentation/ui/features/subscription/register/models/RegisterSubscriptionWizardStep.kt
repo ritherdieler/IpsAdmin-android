@@ -52,7 +52,7 @@ fun wizardFieldsFor(
         FormFieldKey.ADDRESS,
         FormFieldKey.PLACE,
         FormFieldKey.LOCATION,
-    )
+    ) + form.acquisitionChannelFieldKeys()
     RegisterSubscriptionWizardStep.INSTALLATION -> buildList {
         add(FormFieldKey.PLAN)
         add(FormFieldKey.HOST_DEVICE)

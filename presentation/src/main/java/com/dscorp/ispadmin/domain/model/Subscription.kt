@@ -42,6 +42,12 @@ data class Subscription(
     var registrationOperationId: String? = null,
     var installationOrderId: Int? = null,
     var customerId: Int? = null,
+    /** Code of GET /subscription/acquisition-channels; left out by a Core without the catalog. */
+    var acquisitionChannel: String? = null,
+    /** Only with channel OTHER. */
+    var acquisitionChannelDetail: String? = null,
+    /** Only with channel REFERRAL: the referrer's subscription. */
+    var referredBySubscriptionId: Int? = null,
     var clientIpAddress: String? = null,
     var provisioningPending: Boolean = false,
     var mikrotikProvisionStatus: String? = null,

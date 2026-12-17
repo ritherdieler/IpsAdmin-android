@@ -53,6 +53,7 @@ import com.dscorp.ispadmin.presentation.ui.features.subscription.register.mapper
 import com.dscorp.ispadmin.presentation.ui.features.subscription.register.mapper.toOnu
 import com.dscorp.ispadmin.presentation.ui.features.subscription.register.mapper.toPlace
 import com.dscorp.ispadmin.presentation.ui.features.subscription.register.mapper.toPlanResponse
+import com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.ChannelCatalogStatus
 import com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.FormFieldKey
 import com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.LocationCaptureMethod
 import com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.RegisterSubscriptionFormState
@@ -109,6 +110,8 @@ class RegisterSubscriptionComposeViewModel(
     private val subscriptionActionsRepository: SubscriptionActionsRepository? = null,
     private val submitAndTrackRegistrationUseCase: SubmitAndTrackRegistrationUseCase =
         SubmitAndTrackRegistrationUseCase(registerSubscriptionUseCase, onuRegistrationOperationUseCase),
+    /** «¿Cómo llegó el cliente?» catalog; null (or a Core without it) leaves the channel out. */
+    private val acquisitionChannels: AcquisitionChannelGateway? = null,
 ) : ViewModel() {
 
     private companion object {
@@ -134,6 +137,7 @@ class RegisterSubscriptionComposeViewModel(
         )
         const val OBS_WORKFLOW_NAME = "registro_suscripcion"
         const val OBS_WORKFLOW_CATEGORY = "registration"
+        const val ACQUISITION_DETAIL_MAX = 120
     }
 
     private val _uiState = MutableStateFlow(
@@ -144,9 +148,15 @@ class RegisterSubscriptionComposeViewModel(
             preauthorizationEnabled = onuRegistrationOperationUseCase != null,
             registerSubscriptionForm = RegisterSubscriptionFormState(
                 accessMode = E2eAccessModeResolver.resolve(),
+                channelCatalog = if (acquisitionChannels != null) {
+                    com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.ChannelCatalogStatus.LOADING
+                } else {
+                    com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.ChannelCatalogStatus.UNAVAILABLE
+                },
             )
         )
     )
+    private var channelCatalogJob: Job? = null
     val uiState: StateFlow<RegisterSubscriptionState> = _uiState.asStateFlow()
 
     private val _uiEvent = MutableSharedFlow<RegisterSubscriptionUiEvent>(
@@ -240,6 +250,7 @@ class RegisterSubscriptionComposeViewModel(
     fun loadScreenData(installationOrderId: Int?, customerId: Int? = null) {
         lastLoadOrderId = installationOrderId
         lastLoadCustomerId = customerId
+        loadChannelCatalog()
         _uiState.update { it.copy(catalogLoadError = null) }
         loadScreenJob?.cancel()
         observabilityClient.addBreadcrumb(
@@ -447,6 +458,32 @@ class RegisterSubscriptionComposeViewModel(
         }
     }
 
+    private fun loadChannelCatalog() {
+        val gateway = acquisitionChannels ?: return
+        if (channelCatalogJob?.isActive == true) return
+        if (currentUiState().registerSubscriptionForm.channelCatalog == ChannelCatalogStatus.READY) return
+        channelCatalogJob = viewModelScope.launch(mainImmediate) {
+            val options = try {
+                gateway.channels()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            _uiState.update { state ->
+                val form = state.registerSubscriptionForm
+                state.copy(
+                    registerSubscriptionForm = form.copy(
+                        channelCatalog = if (options.isNullOrEmpty()) ChannelCatalogStatus.UNAVAILABLE else ChannelCatalogStatus.READY,
+                        channelOptions = options.orEmpty(),
+                        // An error shown while loading («Cargando los canales…») is checked again.
+                        acquisitionChannelError = null,
+                    )
+                )
+            }
+        }
+    }
+
     fun onIntent(intent: RegisterSubscriptionIntent) {
         when (intent) {
             is RegisterSubscriptionIntent.FirstNameChanged -> onFirstNameChanged(intent.value)
@@ -469,6 +506,18 @@ class RegisterSubscriptionComposeViewModel(
             RegisterSubscriptionIntent.RefreshOnuList -> refreshOnuList()
             RegisterSubscriptionIntent.RetryCatalogLoad -> retryCatalogLoad()
             is RegisterSubscriptionIntent.NoteChanged -> onNoteChanged(intent.value)
+            is RegisterSubscriptionIntent.AcquisitionChannelSelected ->
+                updateValidatedForm(FormFieldKey.ACQUISITION_CHANNEL) { form ->
+                    form.copy(acquisitionChannel = intent.code, acquisitionChannelDetailError = null, referrerError = null)
+                }
+            is RegisterSubscriptionIntent.AcquisitionChannelDetailChanged ->
+                updateValidatedForm(FormFieldKey.ACQUISITION_CHANNEL_DETAIL) { form ->
+                    form.copy(acquisitionChannelDetail = intent.value.take(ACQUISITION_DETAIL_MAX))
+                }
+            is RegisterSubscriptionIntent.ReferrerSelected ->
+                updateValidatedForm(FormFieldKey.REFERRER) { form -> form.copy(referrer = intent.referrer) }
+            RegisterSubscriptionIntent.ReferrerCleared ->
+                updateValidatedForm(FormFieldKey.REFERRER) { form -> form.copy(referrer = null) }
             is RegisterSubscriptionIntent.EquipmentConditionChanged ->
                 onEquipmentConditionChanged(intent.value)
             is RegisterSubscriptionIntent.OnVlanChanged -> onVlanChanged(intent.vlan)
@@ -2327,7 +2376,12 @@ private fun buildSubscriptionFromForm(
         registrationOperationId = currentUiState().preauthorizationOperation?.id,
         clientRequestId = currentUiState().preauthorizationOperation?.id ?: formClientRequestId(),
         customerId = currentUiState().customerId,
-    )
+    ).apply {
+        val acquisition = form.acquisitionFields()
+        acquisitionChannel = acquisition.channel
+        acquisitionChannelDetail = acquisition.detail
+        referredBySubscriptionId = acquisition.referredBySubscriptionId
+    }
 }
 
 fun onLocationChanged(currentLocation: LatLng) {

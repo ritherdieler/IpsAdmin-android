@@ -31,6 +31,10 @@ sealed interface RegisterSubscriptionIntent {
     /** Re-runs the last initial load after it failed. */
     data object RetryCatalogLoad : RegisterSubscriptionIntent
     data class NoteChanged(val value: String) : RegisterSubscriptionIntent
+    data class AcquisitionChannelSelected(val code: String) : RegisterSubscriptionIntent
+    data class AcquisitionChannelDetailChanged(val value: String) : RegisterSubscriptionIntent
+    data class ReferrerSelected(val referrer: ReferrerOption) : RegisterSubscriptionIntent
+    data object ReferrerCleared : RegisterSubscriptionIntent
     data class EquipmentConditionChanged(val value: EquipmentCondition) : RegisterSubscriptionIntent
     data class OnVlanChanged(val vlan: String) : RegisterSubscriptionIntent
     data class TvCpeKindSelected(val kind: TvCpeKind) : RegisterSubscriptionIntent

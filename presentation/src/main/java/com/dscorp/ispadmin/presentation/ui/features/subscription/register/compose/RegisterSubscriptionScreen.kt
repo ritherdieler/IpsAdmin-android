@@ -237,6 +237,18 @@ fun RegisterSubscriptionFormScreen(
                 }
             },
             onFacadePhotoClick = { showFacadePhotoOptionsDialog = true },
+            referrerSearch = { onPicked, onDismiss ->
+                val searchViewModel: ReferrerSearchViewModel = org.koin.androidx.compose.koinViewModel()
+                val searchState by searchViewModel.uiState.collectAsStateWithLifecycle()
+                androidx.compose.runtime.DisposableEffect(Unit) { onDispose { searchViewModel.reset() } }
+                ReferrerSearchSheet(
+                    state = searchState,
+                    onQueryChanged = searchViewModel::onQueryChanged,
+                    onRetry = searchViewModel::retry,
+                    onSelect = onPicked,
+                    onDismiss = onDismiss,
+                )
+            },
         )
 
         if (showCurrentLocationGate && !locationSetup.isReady) {

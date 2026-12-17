@@ -1,5 +1,6 @@
 package com.dscorp.ispadmin.presentation.ui.features.subscription.register.compose
 
+import com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.RegisterSubscriptionFormState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -65,7 +66,7 @@ internal fun ReviewStepContent(formState: RegisterSubscriptionState, onIntent: (
                     form.selectedPlace?.name?.toTitleCase(),
                     form.location?.let { String.format(Locale.US, "%.5f, %.5f", it.latitude, it.longitude) },
                 ).joinToString(" · ")),
-            ))
+            ) + listOfNotNull(acquisitionReviewRow(form)))
         val typeLabel = when (form.installationType) {
             InstallationType.FIBER -> "Fibra"
             InstallationType.WIRELESS -> "Inalámbrico"
@@ -145,4 +146,16 @@ private fun ReviewCard(
             if (index < shown.lastIndex) HorizontalDivider(color = colors.track)
         }
     }
+}
+
+/** «Cómo llegó» row: the channel label, with the referrer or the «Otro» text below. */
+private fun acquisitionReviewRow(form: RegisterSubscriptionFormState): ReviewRow? {
+    val fields = form.acquisitionFields()
+    val code = fields.channel ?: return null
+    val label = form.channelOptions.firstOrNull { it.code == code }?.label ?: code
+    val detail = when {
+        fields.referredBySubscriptionId != null -> form.referrer?.name?.let { "Lo refirió $it" }
+        else -> fields.detail
+    }
+    return ReviewRow("Cómo llegó", label, detail = detail)
 }
