@@ -66,6 +66,16 @@ val viewModelModule = module {
             get(),
             get(),
             get(),
+            acquisitionChannels = get(),
+        )
+    }
+    factory<com.dscorp.ispadmin.presentation.ui.features.subscription.register.compose.AcquisitionChannelGateway> {
+        com.dscorp.ispadmin.presentation.ui.features.subscription.register.compose.ApiAcquisitionChannelGateway(get(), get())
+    }
+    viewModel {
+        com.dscorp.ispadmin.presentation.ui.features.subscription.register.compose.ReferrerSearchViewModel(
+            get(),
+            get<CoroutineDispatcher>(named("mainImmediate")),
         )
     }
 

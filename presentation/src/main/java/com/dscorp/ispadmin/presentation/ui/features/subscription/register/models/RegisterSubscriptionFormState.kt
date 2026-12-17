@@ -81,7 +81,35 @@ data class RegisterSubscriptionFormState(
     val useDifferentWifiNames: Boolean = false,
     val tvCpeKind: TvCpeKind? = null,
     val tvCpeKindError: String? = null,
+    val channelCatalog: ChannelCatalogStatus = ChannelCatalogStatus.UNAVAILABLE,
+    val channelOptions: List<ChannelOption> = emptyList(),
+    val acquisitionChannel: String? = null,
+    val acquisitionChannelError: String? = null,
+    val acquisitionChannelDetail: String = "",
+    val acquisitionChannelDetailError: String? = null,
+    val referrer: ReferrerOption? = null,
+    val referrerError: String? = null,
 ) {
+    /** The channel is asked whenever the Core offers the catalog (it may still be loading). */
+    fun asksAcquisitionChannel(): Boolean = channelCatalog != ChannelCatalogStatus.UNAVAILABLE
+
+    /** Fields of «¿Cómo llegó el cliente?» that block the current choice. */
+    fun acquisitionChannelFieldKeys(): List<FormFieldKey> = buildList {
+        if (!asksAcquisitionChannel()) return@buildList
+        add(FormFieldKey.ACQUISITION_CHANNEL)
+        if (acquisitionChannel == CHANNEL_OTHER) add(FormFieldKey.ACQUISITION_CHANNEL_DETAIL)
+        if (acquisitionChannel == CHANNEL_REFERRAL) add(FormFieldKey.REFERRER)
+    }
+
+    fun acquisitionFields(): AcquisitionFields {
+        val channel = acquisitionChannel?.takeIf { asksAcquisitionChannel() }
+        return AcquisitionFields(
+            channel = channel,
+            detail = acquisitionChannelDetail.trim().takeIf { channel == CHANNEL_OTHER && it.isNotEmpty() },
+            referredBySubscriptionId = referrer?.subscriptionId?.takeIf { channel == CHANNEL_REFERRAL },
+        )
+    }
+
     fun requiresNapBox(): Boolean {
         return installationType == InstallationType.FIBER ||
             installationType == InstallationType.ONLY_TV_FIBER
@@ -156,6 +184,20 @@ data class RegisterSubscriptionFormState(
                 } else {
                     null
                 }
+            FormFieldKey.ACQUISITION_CHANNEL -> when {
+                !asksAcquisitionChannel() -> null
+                channelCatalog == ChannelCatalogStatus.LOADING -> "Cargando los canales; espera un momento"
+                acquisitionChannel.isNullOrBlank() -> "Elige cómo llegó el cliente"
+                else -> null
+            }
+            FormFieldKey.ACQUISITION_CHANNEL_DETAIL ->
+                "Escribe cuál fue el canal".takeIf {
+                    asksAcquisitionChannel() && acquisitionChannel == CHANNEL_OTHER && acquisitionChannelDetail.isBlank()
+                }
+            FormFieldKey.REFERRER ->
+                "Elige al cliente que lo refirió".takeIf {
+                    asksAcquisitionChannel() && acquisitionChannel == CHANNEL_REFERRAL && referrer == null
+                }
         }
     }
 
@@ -163,6 +205,7 @@ data class RegisterSubscriptionFormState(
         val extra = buildList {
             if (requiresWifiConfig() && useDifferentWifiNames) add(FormFieldKey.WIFI_SSID_5)
             if (requiresTvCpeKind()) add(FormFieldKey.TV_CPE_KIND)
+            addAll(acquisitionChannelFieldKeys())
         }
         return FormFieldKey.blockingForSubmit + extra
     }
@@ -205,5 +248,8 @@ private fun RegisterSubscriptionFormState.withFieldError(
         FormFieldKey.WIFI_PASSWORD_5 -> copy(wifiPassword5Error = message)
         FormFieldKey.LOCATION -> copy(locationError = message)
         FormFieldKey.TV_CPE_KIND -> copy(tvCpeKindError = message)
+        FormFieldKey.ACQUISITION_CHANNEL -> copy(acquisitionChannelError = message)
+        FormFieldKey.ACQUISITION_CHANNEL_DETAIL -> copy(acquisitionChannelDetailError = message)
+        FormFieldKey.REFERRER -> copy(referrerError = message)
     }
 }

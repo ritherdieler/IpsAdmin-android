@@ -19,7 +19,13 @@ enum class FormFieldKey {
     WIFI_SSID_5,
     WIFI_PASSWORD_5,
     LOCATION,
-    TV_CPE_KIND;
+    TV_CPE_KIND,
+    ACQUISITION_CHANNEL,
+    ACQUISITION_CHANNEL_DETAIL,
+    REFERRER;
+
+    /** Asked only when the Core offers the channel catalog; see RegisterSubscriptionFormState.acquisitionChannelFieldKeys. */
+    val isAcquisition: Boolean get() = this == ACQUISITION_CHANNEL || this == ACQUISITION_CHANNEL_DETAIL || this == REFERRER
 
     companion object {
         val blockingForSubmit: List<FormFieldKey> =
@@ -27,7 +33,8 @@ enum class FormFieldKey {
                 it != EQUIPMENT_CONDITION &&
                     it != WIFI_SSID_5 &&
                     it != WIFI_PASSWORD_5 &&
-                    it != TV_CPE_KIND
+                    it != TV_CPE_KIND &&
+                    !it.isAcquisition
             }
     }
 }
