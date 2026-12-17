@@ -36,7 +36,7 @@ class AcquisitionChannelSectionTest {
     private val intents = mutableListOf<RegisterSubscriptionIntent>()
     private val rosa = ReferrerOption(40, "Rosa Quispe Huamán", "DNI ···3388 · La Villa · Activa")
     private val catalog = listOf(
-        ChannelOption("FIELD_SELLER", "Vendedor en campo"),
+        ChannelOption("FIELD_SALES", "Vendedor en campo"),
         ChannelOption("REFERRAL", "Referido por un cliente"),
         ChannelOption("PHONE_CALL", "Llamada directa"),
         ChannelOption("OTHER", "Otro"),

@@ -217,6 +217,7 @@ class RegisterSubscriptionComposeViewModelTest {
         savedStateHandle: androidx.lifecycle.SavedStateHandle = androidx.lifecycle.SavedStateHandle(),
         observabilityClient: com.dscorp.ispadmin.observability.ObservabilityClient = mockk(relaxed = true),
         subscriptionActionsRepository: com.dscorp.ispadmin.domain.repository.SubscriptionActionsRepository? = null,
+        acquisitionChannels: AcquisitionChannelGateway? = null,
     ) = RegisterSubscriptionComposeViewModel(
         getAvailableOnuListUseCase = getAvailableOnuListUseCase,
         getRegistrationCatalogUseCase = getRegistrationCatalogUseCase,
@@ -234,7 +235,97 @@ class RegisterSubscriptionComposeViewModelTest {
         onuRegistrationSelectionStore = onuRegistrationSelectionStore,
         savedStateHandle = savedStateHandle,
         subscriptionActionsRepository = subscriptionActionsRepository,
+        acquisitionChannels = acquisitionChannels,
     )
+
+    private val channelCatalog = listOf(
+        com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.ChannelOption("REFERRAL", "Referido por un cliente"),
+        com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.ChannelOption("OTHER", "Otro"),
+    )
+
+    private val channels = object : AcquisitionChannelGateway {
+        override suspend fun channels() = channelCatalog
+        override suspend fun searchReferrers(query: String) =
+            emptyList<com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.ReferrerOption>()
+    }
+
+    private fun readyOperation(id: String) = OnuRegistrationOperation(
+        id = id, serial = "VSOL0031C0B6", subscriptionId = null,
+        phase = "READY_FOR_FORM", state = "READY_FOR_FORM", revision = 4,
+    )
+
+    @Test
+    fun `the draft keeps the channel and the referrer`() = runTest(testDispatcher) {
+        val operationUseCase = mockk<OnuRegistrationOperationUseCase>()
+        val ready = readyOperation("preauth-channel-1")
+        coEvery { operationUseCase.active() } returns ready
+        coEvery { operationUseCase.get(ready.id) } returns ready
+        coEvery { operationUseCase.draft(ready.id) } returns mapOf(
+            "firstName" to "ANA", "wizardStep" to "INSTALLATION",
+            "acquisitionChannel" to "REFERRAL",
+            "referrer" to mapOf("subscriptionId" to 40.0, "name" to "Rosa Quispe", "meta" to "DNI ···3388"),
+        )
+        coEvery { operationUseCase.saveDraft(any(), any()) } returns Unit
+        coEvery { getRegistrationCatalogUseCase() } returns Result.success(sampleCatalog(onus = listOf(fiberOnu().copy(sn = ready.serial))))
+        viewModel = viewModelWithPreauthorization(operationUseCase, acquisitionChannels = channels)
+
+        viewModel.loadScreenData(null)
+        advanceUntilIdle()
+
+        val form = viewModel.uiState.value.registerSubscriptionForm
+        assertEquals("REFERRAL", form.acquisitionChannel)
+        assertEquals(
+            com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.ReferrerOption(40, "Rosa Quispe", "DNI ···3388"),
+            form.referrer,
+        )
+        val draft = viewModel.buildRegistrationDraft(viewModel.uiState.value)
+        assertEquals("REFERRAL", draft["acquisitionChannel"])
+        assertEquals(mapOf("subscriptionId" to 40, "name" to "Rosa Quispe", "meta" to "DNI ···3388"), draft["referrer"])
+    }
+
+    @Test
+    fun `registering an old draft without a channel goes back to the client step`() = runTest(testDispatcher) {
+        val operationUseCase = mockk<OnuRegistrationOperationUseCase>()
+        val ready = readyOperation("preauth-channel-3")
+        coEvery { operationUseCase.active() } returns ready
+        coEvery { operationUseCase.get(ready.id) } returns ready
+        coEvery { operationUseCase.draft(ready.id) } returns mapOf("firstName" to "ANA", "wizardStep" to "INSTALLATION")
+        coEvery { operationUseCase.saveDraft(any(), any()) } returns Unit
+        coEvery { getRegistrationCatalogUseCase() } returns Result.success(sampleCatalog(onus = listOf(fiberOnu().copy(sn = ready.serial))))
+        viewModel = viewModelWithPreauthorization(operationUseCase, acquisitionChannels = channels)
+        viewModel.loadScreenData(null)
+        advanceUntilIdle()
+
+        viewModel.onIntent(RegisterSubscriptionIntent.RegisterClick())
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.RegisterSubscriptionWizardStep.CLIENT_LOCATION, state.wizardStep)
+        assertEquals("Elige cómo llegó el cliente", state.registerSubscriptionForm.acquisitionChannelError)
+    }
+
+    @Test
+    fun `a registration started after a cancel still asks the channel`() = runTest(testDispatcher) {
+        val operationUseCase = mockk<OnuRegistrationOperationUseCase>()
+        val ready = readyOperation("preauth-channel-2")
+        coEvery { operationUseCase.active() } returns ready
+        coEvery { operationUseCase.get(ready.id) } returns ready
+        coEvery { operationUseCase.draft(ready.id) } returns emptyMap()
+        coEvery { operationUseCase.saveDraft(any(), any()) } returns Unit
+        coEvery { operationUseCase.cancel(ready.id, ready.revision) } returns ready.copy(state = "CANCELLED", revision = 5)
+        coEvery { getRegistrationCatalogUseCase() } returns Result.success(sampleCatalog(onus = listOf(fiberOnu().copy(sn = ready.serial))))
+        viewModel = viewModelWithPreauthorization(operationUseCase, acquisitionChannels = channels)
+
+        viewModel.loadScreenData(null)
+        advanceUntilIdle()
+        viewModel.onIntent(RegisterSubscriptionIntent.CancelOnuRegistration)
+        viewModel.onIntent(RegisterSubscriptionIntent.ConfirmCancelOnuRegistration)
+        advanceUntilIdle()
+
+        val form = viewModel.uiState.value.registerSubscriptionForm
+        assertEquals(com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.ChannelCatalogStatus.READY, form.channelCatalog)
+        assertEquals(channelCatalog, form.channelOptions)
+    }
 
     private fun RegisterSubscriptionComposeViewModel.chooseFiberService() {
         onIntent(RegisterSubscriptionIntent.ServiceTypeSelected(InstallationType.FIBER))

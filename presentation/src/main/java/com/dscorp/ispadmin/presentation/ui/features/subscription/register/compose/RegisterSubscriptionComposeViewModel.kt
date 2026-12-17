@@ -53,6 +53,7 @@ import com.dscorp.ispadmin.presentation.ui.features.subscription.register.mapper
 import com.dscorp.ispadmin.presentation.ui.features.subscription.register.mapper.toOnu
 import com.dscorp.ispadmin.presentation.ui.features.subscription.register.mapper.toPlace
 import com.dscorp.ispadmin.presentation.ui.features.subscription.register.mapper.toPlanResponse
+import com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.CHANNEL_FIELD_SALES
 import com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.ChannelCatalogStatus
 import com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.FormFieldKey
 import com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.LocationCaptureMethod
@@ -450,7 +451,10 @@ class RegisterSubscriptionComposeViewModel(
                         selectedPlace = selectedPlace,
                         selectedPlan = selectedPlan,
                         selectedNapBox = null,
-                        napBoxList = filteredNapBoxes
+                        napBoxList = filteredNapBoxes,
+                        // An order taken by a seller came through field sales, as the Core assumes for old apps.
+                        acquisitionChannel = current.registerSubscriptionForm.acquisitionChannel
+                            ?: CHANNEL_FIELD_SALES.takeIf { order.seller != null },
                     )
                 )
             }
@@ -1324,6 +1328,8 @@ class RegisterSubscriptionComposeViewModel(
             selectedHostDevice = form.activeCoreDevices().singleOrNull(),
             napBoxList = form.napBoxList,
             onuList = form.onuList,
+            channelCatalog = form.channelCatalog,
+            channelOptions = form.channelOptions,
         )
 
     internal fun buildRegistrationDraft(state: RegisterSubscriptionState): Map<String, Any?> {
@@ -1352,6 +1358,9 @@ class RegisterSubscriptionComposeViewModel(
             "accessMode" to form.accessMode.name, "wizardStep" to state.wizardStep.name,
             "registrationOperationId" to state.preauthorizationOperation?.id,
             "customerId" to state.customerId,
+            "acquisitionChannel" to form.acquisitionChannel,
+            "acquisitionChannelDetail" to form.acquisitionChannelDetail.takeIf { it.isNotBlank() },
+            "referrer" to form.referrer?.let { mapOf("subscriptionId" to it.subscriptionId, "name" to it.name, "meta" to it.meta) },
         ).filterValues { it != null }
     }
 
@@ -1413,6 +1422,9 @@ class RegisterSubscriptionComposeViewModel(
             useDifferentWifiNames = draft["useDifferentWifiNames"] as? Boolean ?: current.useDifferentWifiNames,
             tvCpeKind = tvCpeKind ?: current.tvCpeKind,
             vlan = draft.text("vlan").ifBlank { current.vlan },
+            acquisitionChannel = draft["acquisitionChannel"]?.toString()?.takeIf { it.isNotBlank() } ?: current.acquisitionChannel,
+            acquisitionChannelDetail = draft.text("acquisitionChannelDetail").ifBlank { current.acquisitionChannelDetail },
+            referrer = (draft["referrer"] as? Map<*, *>)?.toReferrerOrNull() ?: current.referrer,
             wifiSsid24 = draft.text("wifiSsid24"), wifiPassword24 = draft.text("wifiPassword24"),
             wifiSsid5 = draft.text("wifiSsid5"), wifiPassword5 = draft.text("wifiPassword5"),
             facadePhotoUrl = photoUrl,
@@ -2058,8 +2070,11 @@ fun saveSubscription(facadePhotoFile: File? = null) {
                 "invalidFields" to invalidFields.map { it.name }
             )
         )
+        // The channel lives in the client step: a draft from before it was asked lands on the review without it.
+        val backToClientStep = invalidFields.any { it.isAcquisition }
         _uiState.update {
             it.copy(
+                wizardStep = if (backToClientStep) RegisterSubscriptionWizardStep.CLIENT_LOCATION else it.wizardStep,
                 registerSubscriptionForm = validatedForm.copy(
                     facadePhotoError = if (!hasFacadePhoto) {
                         subscriptionFacadePhotoError(false)
@@ -2423,4 +2438,10 @@ private fun getFilteredNapBoxesForPlace(placeId: String?): List<NapBoxResponse> 
     val placeIdInt = placeId.toIntOrNull() ?: return currentUiState().cachedNapBoxList
     return currentUiState().cachedNapBoxList.filter { it.placeId == placeIdInt }
 }
+}
+
+private fun Map<*, *>.toReferrerOrNull(): com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.ReferrerOption? {
+    val id = (this["subscriptionId"] as? Number)?.toInt() ?: this["subscriptionId"]?.toString()?.toDoubleOrNull()?.toInt() ?: return null
+    val name = this["name"]?.toString()?.takeIf { it.isNotBlank() } ?: return null
+    return com.dscorp.ispadmin.presentation.ui.features.subscription.register.models.ReferrerOption(id, name, this["meta"]?.toString().orEmpty())
 }

@@ -109,7 +109,20 @@ class RegisterAcquisitionChannelViewModelTest {
         assertNull(form.validate(FormFieldKey.ACQUISITION_CHANNEL_DETAIL))
     }
 
-    private fun viewModel(gateway: AcquisitionChannelGateway?): RegisterSubscriptionComposeViewModel {
+    @Test
+    fun `an order with a seller starts on the field seller channel`() = runTest(dispatcher) {
+        val orders = mockk<InstallationOrderUseCase>()
+        coEvery { orders.getInstallationOrderByIdResult(7) } returns Result.success(
+            com.dscorp.ispadmin.domain.model.InstallationOrder(id = 7, customerFirstName = "Ana", seller = User(id = 3, name = "V", lastName = "S"))
+        )
+        val viewModel = viewModel(Gateway { channels }, orders)
+        viewModel.loadScreenData(installationOrderId = 7)
+        advanceUntilIdle()
+
+        assertEquals("FIELD_SALES", viewModel.uiState.value.registerSubscriptionForm.acquisitionChannel)
+    }
+
+    private fun viewModel(gateway: AcquisitionChannelGateway?, orders: InstallationOrderUseCase = mockk(relaxed = true)): RegisterSubscriptionComposeViewModel {
         val getCatalog = mockk<GetRegistrationCatalogUseCase>()
         coEvery { getCatalog() } returns Result.success(
             RegistrationCatalog(
@@ -131,7 +144,7 @@ class RegisterAcquisitionChannelViewModelTest {
             registerSubscriptionUseCase = mockk(relaxed = true),
             getUserSessionUseCase = session,
             getNearNapBoxesUseCase = mockk(relaxed = true),
-            installationOrderUseCase = mockk(relaxed = true),
+            installationOrderUseCase = orders,
             retryTr069ProvisioningUseCase = mockk(relaxed = true),
             pollRegistrationProgressUseCase = mockk(relaxed = true),
             observabilityClient = mockk(relaxed = true),

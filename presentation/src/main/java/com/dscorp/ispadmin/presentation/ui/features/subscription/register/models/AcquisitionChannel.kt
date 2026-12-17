@@ -2,6 +2,7 @@ package com.dscorp.ispadmin.presentation.ui.features.subscription.register.model
 
 const val CHANNEL_OTHER = "OTHER"
 const val CHANNEL_REFERRAL = "REFERRAL"
+const val CHANNEL_FIELD_SALES = "FIELD_SALES"
 
 /** Whether the Core offers the acquisition channel catalog; older Cores have none and the channel is not asked. */
 enum class ChannelCatalogStatus { LOADING, READY, UNAVAILABLE }
