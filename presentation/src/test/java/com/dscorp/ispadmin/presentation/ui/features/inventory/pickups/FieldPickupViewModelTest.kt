@@ -44,7 +44,7 @@ class FieldPickupViewModelTest {
     private fun loaded(t: PickupTicket = ticket()): FieldPickupViewModel {
         coEvery { inventory.getPickupTicket(3415) } returns InventoryResult.Success(t)
         coEvery { inventory.getPickups() } returns InventoryResult.Success(PickupList(0, 0, emptyList()))
-        val viewModel = FieldPickupViewModel(3415, inventory, dispatcher) { LocalDateTime.of(2026, 12, 18, 11, 20) }
+        val viewModel = FieldPickupViewModel(3415, 7, inventory, dispatcher) { LocalDateTime.of(2026, 12, 18, 11, 20) }
         viewModel.load()
         dispatcher.scheduler.advanceUntilIdle()
         return viewModel
@@ -145,9 +145,30 @@ class FieldPickupViewModelTest {
     @Test
     fun moduleOffOnLoad() = runTest(dispatcher) {
         coEvery { inventory.getPickupTicket(3415) } returns InventoryResult.ModuleOff
-        val viewModel = FieldPickupViewModel(3415, inventory, dispatcher)
+        val viewModel = FieldPickupViewModel(3415, 7, inventory, dispatcher)
         viewModel.load()
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.moduleOff)
+    }
+
+    @Test
+    fun onlyTheSignedInUsersTicketListsUnitsWithYou() = runTest(dispatcher) {
+        val rows = listOf(row(1, 10, 5, technicianId = 7, reported = true), row(2, 20, 5, technicianId = 8, reported = true), row(3, 30, 5, technicianId = null, reported = true))
+        coEvery { inventory.getPickups() } returns InventoryResult.Success(PickupList(3, 0, rows))
+        coEvery { inventory.fieldReport(3415, any()) } returns InventoryResult.Success(ticket())
+
+        val own = loaded(ticket(technicianId = 7))
+        coEvery { inventory.getPickups() } returns InventoryResult.Success(PickupList(3, 0, rows))
+        own.answer(1, "VSOL0031B9C4")
+        own.send()
+        advanceUntilIdle()
+        assertEquals(listOf(1L), own.uiState.value.withYou?.map { it.itemId })
+
+        val unassigned = loaded(ticket(technicianId = null))
+        coEvery { inventory.getPickups() } returns InventoryResult.Success(PickupList(3, 0, rows))
+        unassigned.answer(1, "VSOL0031B9C4")
+        unassigned.send()
+        advanceUntilIdle()
+        assertEquals(emptyList<PickupRow>(), unassigned.uiState.value.withYou)
     }
 }

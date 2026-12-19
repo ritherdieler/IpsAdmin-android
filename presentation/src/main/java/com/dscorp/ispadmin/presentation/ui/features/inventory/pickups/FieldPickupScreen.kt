@@ -77,7 +77,7 @@ class FieldPickupActions(
 )
 
 @Composable
-fun FieldPickupRoute(ticketId: Int, onBack: () -> Unit, onDone: () -> Unit, viewModel: FieldPickupViewModel = koinViewModel { parametersOf(ticketId) }) {
+fun FieldPickupRoute(ticketId: Int, userId: Int?, onBack: () -> Unit, onDone: () -> Unit, viewModel: FieldPickupViewModel = koinViewModel(key = "field-$ticketId-$userId") { parametersOf(ticketId, userId) }) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(ticketId) { viewModel.load() }
     FieldPickupContent(

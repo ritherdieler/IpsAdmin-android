@@ -62,6 +62,8 @@ data class FieldPickupUiState(
 /** «Registrar recojo»: scan each collected unit, say how it is and whether the charger came, send once. It never closes the ticket. */
 class FieldPickupViewModel(
     private val ticketId: Int,
+    /** The signed-in user: only their own assigned tickets count as «Contigo». */
+    private val userId: Int?,
     private val inventory: InventoryRepository,
     private val mainImmediate: CoroutineDispatcher,
     private val now: () -> LocalDateTime = { LocalDateTime.now() },
@@ -148,7 +150,8 @@ class FieldPickupViewModel(
 
     private suspend fun loadWithYou(technicianId: Int?) {
         val rows = (inventory.getPickups() as? InventoryResult.Success)?.data?.items ?: return
-        val mine = rows.filter { it.fieldReportedAt != null && (technicianId == null || it.technicianId == technicianId) }
+        // Only the signed-in user's own reported units are «Contigo»; a ticket without technician (or someone else's) lists nothing.
+        val mine = if (technicianId == null || technicianId != userId) emptyList() else rows.filter { it.fieldReportedAt != null && it.technicianId == userId }
         state.update { it.copy(withYou = mine) }
     }
 }

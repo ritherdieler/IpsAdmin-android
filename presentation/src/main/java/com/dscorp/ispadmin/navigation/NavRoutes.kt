@@ -189,6 +189,10 @@ sealed class NavRoutes {
             /** «Registrar recojo»: what the technician collected from the customer, for a pickup ticket. */
             @Serializable
             data class FieldPickup(val ticketId: Int) : Inventory()
+
+            /** «No se pudo recoger»: a note-only field report. */
+            @Serializable
+            data class PickupNote(val ticketId: Int) : Inventory()
         }
 
         @Serializable
@@ -276,6 +280,7 @@ sealed class NavRoutes {
                     Inventory.IssueReport::class.qualifiedName -> Inventory.IssueReport(0)
                     Inventory.Pickups::class.qualifiedName -> Inventory.Pickups()
                     Inventory.FieldPickup::class.qualifiedName -> Inventory.FieldPickup(0)
+                    Inventory.PickupNote::class.qualifiedName -> Inventory.PickupNote(0)
 
                     SupportTicket.List::class.qualifiedName -> SupportTicket.List
                     SupportTicket.Create::class.qualifiedName -> SupportTicket.Create

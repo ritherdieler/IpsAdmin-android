@@ -13,6 +13,7 @@ import com.dscorp.ispadmin.domain.model.User
 import com.dscorp.ispadmin.domain.model.inventory.ReminderScope
 import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.FieldPickupViewModel
 import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.PickupListViewModel
+import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.PickupNoteViewModel
 import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.PickupTicketBlockViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import org.koin.core.qualifier.named
@@ -29,6 +30,7 @@ val inventoryModule = module {
     viewModel { (issueId: Long) -> IssueReportViewModel(issueId, get(), get<CoroutineDispatcher>(named("mainImmediate"))) }
     viewModel { (orderId: Int) -> NewIssueViewModel(orderId, get(), RepositoryFieldGateway(get(), get(), get()), get<CoroutineDispatcher>(named("mainImmediate"))) }
     viewModel { (ticketId: Int) -> PickupTicketBlockViewModel(ticketId, get(), get<CoroutineDispatcher>(named("mainImmediate"))) }
-    viewModel { (ticketId: Int) -> FieldPickupViewModel(ticketId, get(), get<CoroutineDispatcher>(named("mainImmediate"))) }
+    viewModel { (ticketId: Int, userId: Int?) -> FieldPickupViewModel(ticketId, userId, get(), get<CoroutineDispatcher>(named("mainImmediate"))) }
+    viewModel { (ticketId: Int) -> PickupNoteViewModel(ticketId, get(), get<CoroutineDispatcher>(named("mainImmediate"))) }
     viewModel { (scope: ReminderScope?, role: User.UserType?, userId: Int?) -> PickupListViewModel(scope, role, userId, get(), get<CoroutineDispatcher>(named("mainImmediate"))) }
 }

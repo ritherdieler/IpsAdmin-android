@@ -48,6 +48,7 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 const val PICKUP_REGISTER = "Registrar recojo"
+const val PICKUP_NOT_COLLECTED = "No se pudo recoger"
 const val PICKUP_BLOCK_RETRY = "Reintentar"
 const val PICKUP_TICKET_FOOTER = "Este ticket no envía encuesta y el cliente no lo ve en Mi GigaFiber."
 
@@ -55,11 +56,12 @@ object PickupTicketBlockTestTags {
     const val BLOCK = "pickup_block"
     const val REGISTER = "pickup_register"
     const val RETRY = "pickup_block_retry"
+    const val NOT_COLLECTED = "pickup_not_collected"
 }
 
 /** Equipment-to-collect block of a pickup ticket (a-rec-01); the ticket screen decides when it applies (see [isPickupTicket]). */
 @Composable
-fun PickupTicketRoute(ticketId: Int, onRegister: () -> Unit, viewModel: PickupTicketBlockViewModel = koinViewModel(key = "pickup-$ticketId") { parametersOf(ticketId) }) {
+fun PickupTicketRoute(ticketId: Int, onRegister: () -> Unit, onNotCollected: () -> Unit, viewModel: PickupTicketBlockViewModel = koinViewModel(key = "pickup-$ticketId") { parametersOf(ticketId) }) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(ticketId) { viewModel.load() }
     val context = LocalContext.current
@@ -68,6 +70,7 @@ fun PickupTicketRoute(ticketId: Int, onRegister: () -> Unit, viewModel: PickupTi
         today = LocalDate.now(FICHA_ZONE),
         onRetry = viewModel::load,
         onRegister = onRegister,
+        onNotCollected = onNotCollected,
         onCall = { phone -> ContactIntentHelper.openDialer(context, phone) },
         onWhatsApp = { phone -> ContactIntentHelper.openWhatsApp(context, phone) },
         onDirections = { address -> openDirections(context, address) },
@@ -89,6 +92,7 @@ fun PickupTicketBlock(
     today: LocalDate,
     onRetry: () -> Unit,
     onRegister: () -> Unit,
+    onNotCollected: () -> Unit,
     onCall: (String) -> Unit,
     onWhatsApp: (String) -> Unit,
     onDirections: (String) -> Unit,
@@ -99,12 +103,12 @@ fun PickupTicketBlock(
             Text(state.message, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = onRetry, Modifier.testTag(PickupTicketBlockTestTags.RETRY)) { Text(PICKUP_BLOCK_RETRY) }
         }
-        is PickupBlockState.Ready -> Ready(state.ticket, today, onRegister, onCall, onWhatsApp, onDirections)
+        is PickupBlockState.Ready -> Ready(state.ticket, today, onRegister, onNotCollected, onCall, onWhatsApp, onDirections)
     }
 }
 
 @Composable
-private fun Ready(ticket: PickupTicket, today: LocalDate, onRegister: () -> Unit, onCall: (String) -> Unit, onWhatsApp: (String) -> Unit, onDirections: (String) -> Unit) {
+private fun Ready(ticket: PickupTicket, today: LocalDate, onRegister: () -> Unit, onNotCollected: () -> Unit, onCall: (String) -> Unit, onWhatsApp: (String) -> Unit, onDirections: (String) -> Unit) {
     val closed = ticket.outcome != null || ticket.closedAt != null
     val reportedIdentifiers = ticket.fieldReport?.items?.map { normalizeIdentifier(it.identifier) }.orEmpty()
     val days = daysSince(ticket.createdAt?.toLocalDate(), today)
@@ -153,6 +157,9 @@ private fun Ready(ticket: PickupTicket, today: LocalDate, onRegister: () -> Unit
         if (!closed) {
             Button(onClick = onRegister, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(PickupTicketBlockTestTags.REGISTER)) {
                 Text(if (ticket.fieldReport != null) "Registrar de nuevo" else PICKUP_REGISTER, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            }
+            OutlinedButton(onClick = onNotCollected, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(PickupTicketBlockTestTags.NOT_COLLECTED)) {
+                Text(PICKUP_NOT_COLLECTED, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             }
         }
     }

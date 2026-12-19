@@ -40,6 +40,7 @@ import com.dscorp.ispadmin.presentation.designsystem.components.EmptyState
 import com.dscorp.ispadmin.presentation.fcm.ACTION_OPEN_PICKUPS
 import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.FieldPickupRoute
 import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.PickupListRoute
+import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.PickupNoteRoute
 import com.dscorp.ispadmin.presentation.ui.features.main.PendingInventoryNavigation
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssueDetailRoute
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssueReportRoute
@@ -219,7 +220,12 @@ private fun NavGraphContent(
     // A warehouse notification tap opens its list once the module is known to be on; with it off the tap just opens the app.
     LaunchedEffect(tapTarget, inventoryEnabled) {
         val target = tapTarget ?: return@LaunchedEffect
-        if (!inventoryEnabled) return@LaunchedEffect
+        if (!inventoryEnabled) {
+            // Capabilities may still be loading: give them a few seconds, then drop a tap that can never be served.
+            kotlinx.coroutines.delay(TAP_WAIT_MS)
+            pendingInventory.consume()
+            return@LaunchedEffect
+        }
         pendingInventory.consume()
         if (target.action == ACTION_OPEN_PICKUPS) {
             navController.navigate(FeatureRoutes.Inventory.Pickups(target.scope?.name)) { launchSingleTop = true }
@@ -699,14 +705,20 @@ private fun NavGraphContent(
         composable<FeatureRoutes.Inventory.FieldPickup> { backStackEntry ->
             FieldPickupRoute(
                 ticketId = backStackEntry.toRoute<FeatureRoutes.Inventory.FieldPickup>().ticketId,
+                userId = currentUser?.id,
                 onBack = { navController.popBackStack() },
                 onDone = {
-                    // Back to the ticket list: the report is saved, the ticket stays open until the warehouse receives it.
-                    navController.navigate(FeatureRoutes.SupportTicket.List) {
-                        popUpTo<FeatureRoutes.Inventory.FieldPickup> { inclusive = true }
-                        launchSingleTop = true
+                    // Back to the existing ticket list (no duplicate on the stack): the ticket stays open until the warehouse receives it.
+                    if (!navController.popBackStack<FeatureRoutes.SupportTicket.List>(inclusive = false)) {
+                        navController.navigate(FeatureRoutes.SupportTicket.List) { launchSingleTop = true }
                     }
                 },
+            )
+        }
+        composable<FeatureRoutes.Inventory.PickupNote> { backStackEntry ->
+            PickupNoteRoute(
+                ticketId = backStackEntry.toRoute<FeatureRoutes.Inventory.PickupNote>().ticketId,
+                onBack = { navController.popBackStack() },
             )
         }
         composable<FeatureRoutes.Inventory.NewIssue> { backStackEntry ->
@@ -975,3 +987,5 @@ private fun NavHostController.returnToFicha(message: String) {
 }
 
 private val LIMA: java.time.ZoneId = java.time.ZoneId.of("America/Lima")
+
+private const val TAP_WAIT_MS = 5_000L

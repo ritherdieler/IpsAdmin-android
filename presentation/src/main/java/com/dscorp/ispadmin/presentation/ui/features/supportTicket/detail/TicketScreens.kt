@@ -47,7 +47,7 @@ fun TicketDetailScreen(ticketId: Int, navController: NavController, viewModel: T
             onOpenTicket = { navController.navigate(FeatureRoutes.SupportTicket.Detail(it)) },
             extraBlock = { detail ->
                 if (inventoryEnabled && isPickupTicket(detail.origin, detail.category)) {
-                    PickupTicketRoute(ticketId, onRegister = { navController.navigate(FeatureRoutes.Inventory.FieldPickup(ticketId)) })
+                    PickupTicketRoute(ticketId, onRegister = { navController.navigate(FeatureRoutes.Inventory.FieldPickup(ticketId)) }, onNotCollected = { navController.navigate(FeatureRoutes.Inventory.PickupNote(ticketId)) })
                 }
             },
         )

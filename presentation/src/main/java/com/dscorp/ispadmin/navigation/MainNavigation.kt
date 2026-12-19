@@ -120,6 +120,7 @@ object MainNavigation {
         is FeatureRoutes.Inventory.IssueDetail -> "Pedido"
         is FeatureRoutes.Inventory.Pickups -> "Recojos"
         is FeatureRoutes.Inventory.FieldPickup -> "Registrar recojo"
+        is FeatureRoutes.Inventory.PickupNote -> "No se pudo recoger"
         is Installation.Create -> "Nueva orden de instalación"
         is FeatureRoutes.Plan.List -> "Planes"
         is FeatureRoutes.Outlay.Register -> "Registrar egreso"
@@ -145,7 +146,7 @@ object MainNavigation {
                 route !is Payment.SearchPayers && route !is Payment.Receipt && route !is Subscription.ChangePlan && route !is Subscription.ChangeNap && route !is Subscription.UpdateLocation && route !is Subscription.DeferCut && route !is Subscription.EditHolder &&
                 route !is FeatureRoutes.Outlay.Register && route !is FeatureRoutes.Outlay.Detail &&
                 route !is FeatureRoutes.Inventory.Issues && route !is FeatureRoutes.Inventory.IssueDetail && route !is FeatureRoutes.Inventory.NewIssue &&
-                route !is FeatureRoutes.Inventory.Pickups && route !is FeatureRoutes.Inventory.FieldPickup &&
+                route !is FeatureRoutes.Inventory.Pickups && route !is FeatureRoutes.Inventory.FieldPickup && route !is FeatureRoutes.Inventory.PickupNote &&
                 !(type == UserType.SALES && route is Installation.List),
             bottomBar = if (isTopLevel && bar.size > 1) bar else emptyList(),
             selected = selected,
