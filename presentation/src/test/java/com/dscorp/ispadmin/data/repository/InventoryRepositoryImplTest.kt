@@ -152,6 +152,23 @@ class InventoryRepositoryImplTest {
     }
 
     @Test
+    fun moduleOffMarksCapabilitiesResolved() = runTest {
+        val body = """{"status":503,"code":"MODULE_DISABLED","module":"inventory","message":"apagado"}"""
+        server.enqueue(json(503, body))
+        assertEquals(InventoryResult.ModuleOff, repository.getIssues())
+        assertTrue(repository.capabilitiesResolved().first())
+        assertFalse(firstEnabled())
+    }
+
+    @Test
+    fun moduleDisabledOnCapabilitiesReadResolvesOff() = runTest {
+        server.enqueue(json(503, """{"status":503,"code":"MODULE_DISABLED","message":"apagado"}"""))
+        repository.refreshCapabilities()
+        assertTrue(repository.capabilitiesResolved().first())
+        assertFalse(firstEnabled())
+    }
+
+    @Test
     fun capabilityFalseWhenMissing() = runTest {
         server.enqueue(json(200, """{"netdiag":{"enabled":true}}"""))
 

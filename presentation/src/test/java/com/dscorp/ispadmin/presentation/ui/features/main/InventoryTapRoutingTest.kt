@@ -46,6 +46,18 @@ class InventoryTapRoutingTest {
     }
 
     @Test
+    fun tapDroppedWhenModuleOffAnswerResolves() = runTest {
+        val job = launch { routeInventoryTap(pending, enabled, resolved) { navigated += it } }
+        runCurrent()
+        assertNotNull(pending.target.value)
+        resolved.value = true // what a MODULE_DISABLED answer does in the repository
+        advanceUntilIdle()
+        assertNull(pending.target.value)
+        assertEquals(emptyList<InventoryTarget>(), navigated)
+        job.join()
+    }
+
+    @Test
     fun tapKeptWhenCapabilitiesFail() = runTest {
         // A failed read never flips `resolved`: the tap stays pending until a later refresh answers.
         val job = launch { routeInventoryTap(pending, enabled, resolved) { navigated += it } }

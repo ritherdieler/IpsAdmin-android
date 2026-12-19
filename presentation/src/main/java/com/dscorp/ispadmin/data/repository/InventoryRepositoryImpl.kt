@@ -37,6 +37,13 @@ class InventoryRepositoryImpl(private val api: InventoryApiService) : InventoryR
             resolved.value = true
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (error: HttpException) {
+            if (error.isModuleDisabled()) {
+                enabled.value = false
+                resolved.value = true
+            } else {
+                enabled.value = false
+            }
         } catch (_: IOException) {
             // No signal in the field: keep what we knew so the tabs do not vanish offline.
         } catch (_: Exception) {
@@ -81,12 +88,17 @@ class InventoryRepositoryImpl(private val api: InventoryApiService) : InventoryR
         InventoryResult.Failure(INVENTORY_GENERIC_FAILURE_MESSAGE)
     }
 
+    private fun errorJson(error: HttpException) = runCatching { error.response()?.errorBody()?.string() }.getOrNull()
+        ?.let { runCatching { JsonParser.parseString(it).asJsonObject }.getOrNull() }
+
+    private fun HttpException.isModuleDisabled(): Boolean =
+        code() == 503 && errorJson(this)?.get("code")?.takeIf { it.isJsonPrimitive }?.asString == MODULE_DISABLED_CODE
+
     private fun HttpException.toResult(): InventoryResult<Nothing> {
-        val body = runCatching { response()?.errorBody()?.string() }.getOrNull()
-        val json = body?.let { runCatching { JsonParser.parseString(it).asJsonObject }.getOrNull() }
-        val code = json?.get("code")?.takeIf { it.isJsonPrimitive }?.asString
-        if (code() == 503 && code == MODULE_DISABLED_CODE) {
+        val json = errorJson(this)
+        if (code() == 503 && json?.get("code")?.takeIf { it.isJsonPrimitive }?.asString == MODULE_DISABLED_CODE) {
             enabled.value = false
+            resolved.value = true
             return InventoryResult.ModuleOff
         }
         val coreMessage = json?.get("message")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }
