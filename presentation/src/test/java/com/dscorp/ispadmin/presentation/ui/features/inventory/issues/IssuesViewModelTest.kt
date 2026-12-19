@@ -280,4 +280,22 @@ class IssuesViewModelTest {
         assertEquals("S-0001", degraded.code)
         assertEquals("2 artículos", degraded.items)
     }
+
+    @Test
+    fun degradedCardsKeepTheChipOfTheirStatus() = runTest(dispatcher) {
+        coEvery { inventory.getIssues() } returns InventoryResult.Success(
+            listOf(summary(1, IssueStatus.REQUESTED), summary(2, IssueStatus.REPORTED), summary(3, IssueStatus.DELIVERED)),
+        )
+        coEvery { inventory.getIssue(any()) } returns InventoryResult.Failure("Sin conexión.")
+        coEvery { field.technicianOrders(7) } returns emptyList()
+        val viewModel = viewModel()
+
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        val groups = viewModel.uiState.value.groups!!
+        assertEquals(listOf("S-0003", "S-0001"), groups.today.map { it.code })
+        assertEquals(listOf("S-0003"), groups.toReport.map { it.code })
+        assertEquals(listOf("S-0002"), groups.closed.map { it.code })
+    }
 }

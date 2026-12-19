@@ -112,7 +112,7 @@ object IssuesModel {
                 items = if (summary.lineCount == 1) "1 artículo" else "${summary.lineCount} artículos",
                 orderId = null,
                 issueId = summary.id,
-                forToday = false,
+                forToday = summary.status == IssueStatus.REQUESTED || summary.status == IssueStatus.DELIVERED,
             )
         }
         val all = orderCards + detailCards + summaryCards
