@@ -41,6 +41,8 @@ data class RegisterSubscriptionState(
     val submission: SubmissionState = SubmissionState.Idle,
     val dniWarning: String? = null,
     val submitBlockedReason: String? = null,
+    /** Warehouse on and the order has no issue: asks before registering (and so closing) it. */
+    val showNoIssueWarning: Boolean = false,
 ) {
     /** True for the fiber path (ONU authorized first) or while an operation is active; false for solo TV and wireless. */
     val usesPreauthorization: Boolean

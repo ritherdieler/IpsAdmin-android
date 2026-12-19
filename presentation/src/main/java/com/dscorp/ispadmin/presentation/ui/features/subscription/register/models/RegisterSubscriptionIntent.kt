@@ -49,6 +49,8 @@ sealed interface RegisterSubscriptionIntent {
     data object CancelOnuRegistration : RegisterSubscriptionIntent
     data object ConfirmCancelOnuRegistration : RegisterSubscriptionIntent
     data object DismissCancelOnuRegistration : RegisterSubscriptionIntent
+    data object ConfirmCloseWithoutIssue : RegisterSubscriptionIntent
+    data object DismissCloseWithoutIssue : RegisterSubscriptionIntent
     data object DismissRegistrationResult : RegisterSubscriptionIntent
     data object LeaveDuringRegistration : RegisterSubscriptionIntent
     data object UseCurrentLocationClicked : RegisterSubscriptionIntent

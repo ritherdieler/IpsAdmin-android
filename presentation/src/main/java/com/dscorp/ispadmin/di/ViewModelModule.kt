@@ -67,6 +67,7 @@ val viewModelModule = module {
             get(),
             get(),
             acquisitionChannels = get(),
+            inventoryRepository = get(),
         )
     }
     factory<com.dscorp.ispadmin.presentation.ui.features.subscription.register.compose.AcquisitionChannelGateway> {
