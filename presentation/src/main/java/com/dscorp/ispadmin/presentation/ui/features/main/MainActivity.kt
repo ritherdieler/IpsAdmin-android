@@ -27,6 +27,7 @@ import com.dscorp.ispadmin.presentation.ui.semantics.TestTagResourceIdRoot
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.launch
+import com.dscorp.ispadmin.data.repository.InventoryRepository
 import org.koin.android.ext.android.inject
 
 class MainActivity : FragmentActivity() {
@@ -36,6 +37,7 @@ class MainActivity : FragmentActivity() {
     private val firebaseAnalytics: FirebaseAnalytics by inject()
     private val updateDeviceTokenUseCase: UpdateDeviceTokenUseCase by inject()
     private val themePreferences: ThemePreferences by inject()
+    private val inventoryRepository: InventoryRepository by inject()
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,6 +47,7 @@ class MainActivity : FragmentActivity() {
         setupUserProfile()
 
         updateFcmToken()
+        lifecycleScope.launch { inventoryRepository.refreshCapabilities() }
 
         setContent {
             val themeMode by themePreferences.mode.collectAsState()
@@ -82,6 +85,7 @@ class MainActivity : FragmentActivity() {
         firebaseAnalytics.setUserId(user.id.toString())
         applyUserConfiguration(user)
         registerDeviceToken(user)
+        lifecycleScope.launch { inventoryRepository.refreshCapabilities() }
         lifecycleScope.launch { viewModel.reportPendingTelemetry() }
     }
 
