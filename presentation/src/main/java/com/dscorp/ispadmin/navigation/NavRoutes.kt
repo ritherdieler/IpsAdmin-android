@@ -181,6 +181,14 @@ sealed class NavRoutes {
             /** «Rendir salida»: what the technician installed and what comes back. */
             @Serializable
             data class IssueReport(val issueId: Long) : Inventory()
+
+            /** «Mis recojos» / «Sin asignar»; [scope] is the name of the ReminderScope of the notification that opened it, if any. */
+            @Serializable
+            data class Pickups(val scope: String? = null) : Inventory()
+
+            /** «Registrar recojo»: what the technician collected from the customer, for a pickup ticket. */
+            @Serializable
+            data class FieldPickup(val ticketId: Int) : Inventory()
         }
 
         @Serializable
@@ -266,6 +274,8 @@ sealed class NavRoutes {
                     Inventory.NewIssue::class.qualifiedName -> Inventory.NewIssue(0)
                     Inventory.IssueDetail::class.qualifiedName -> Inventory.IssueDetail(0)
                     Inventory.IssueReport::class.qualifiedName -> Inventory.IssueReport(0)
+                    Inventory.Pickups::class.qualifiedName -> Inventory.Pickups()
+                    Inventory.FieldPickup::class.qualifiedName -> Inventory.FieldPickup(0)
 
                     SupportTicket.List::class.qualifiedName -> SupportTicket.List
                     SupportTicket.Create::class.qualifiedName -> SupportTicket.Create

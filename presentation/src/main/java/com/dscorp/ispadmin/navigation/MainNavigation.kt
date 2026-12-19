@@ -23,6 +23,8 @@ enum class MainDestination(val label: String, val route: FeatureRoutes) {
 enum class MoreItem(val label: String, val route: FeatureRoutes) {
     /** Reachable from «Más» only for technicians while the warehouse bar replaces its Suscripciones tab. */
     SUBSCRIPTIONS("Suscripciones", Subscription.Find),
+    /** Only for technicians while the warehouse is on. */
+    PICKUPS("Recojos", FeatureRoutes.Inventory.Pickups()),
     REGISTER_SUBSCRIPTION("Registrar suscripción", Subscription.Register()),
     CREATE_TICKET("Nuevo ticket", SupportTicket.Create),
     SUPPORT_TICKETS("Tickets de soporte", SupportTicket.List),
@@ -78,7 +80,7 @@ object MainNavigation {
             MoreItem.OUTLAYS, MoreItem.REGISTER_OUTLAY, MoreItem.PROFILE,
         )
         UserType.TECHNICIAN ->
-            (if (inventoryEnabled) listOf(MoreItem.SUBSCRIPTIONS) else emptyList()) +
+            (if (inventoryEnabled) listOf(MoreItem.SUBSCRIPTIONS, MoreItem.PICKUPS) else emptyList()) +
                 listOf(MoreItem.REGISTER_SUBSCRIPTION, MoreItem.PENDING_SUBSCRIPTIONS, MoreItem.NETWORK_MAP, MoreItem.PROFILE)
         UserType.SALES, UserType.LOGISTIC, UserType.CLIENT -> listOf(MoreItem.PROFILE)
     }
@@ -116,6 +118,8 @@ object MainNavigation {
         is FeatureRoutes.Inventory.Issues -> "Pedidos"
         is FeatureRoutes.Inventory.NewIssue -> "Pedir equipos"
         is FeatureRoutes.Inventory.IssueDetail -> "Pedido"
+        is FeatureRoutes.Inventory.Pickups -> "Recojos"
+        is FeatureRoutes.Inventory.FieldPickup -> "Registrar recojo"
         is Installation.Create -> "Nueva orden de instalación"
         is FeatureRoutes.Plan.List -> "Planes"
         is FeatureRoutes.Outlay.Register -> "Registrar egreso"
@@ -141,6 +145,7 @@ object MainNavigation {
                 route !is Payment.SearchPayers && route !is Payment.Receipt && route !is Subscription.ChangePlan && route !is Subscription.ChangeNap && route !is Subscription.UpdateLocation && route !is Subscription.DeferCut && route !is Subscription.EditHolder &&
                 route !is FeatureRoutes.Outlay.Register && route !is FeatureRoutes.Outlay.Detail &&
                 route !is FeatureRoutes.Inventory.Issues && route !is FeatureRoutes.Inventory.IssueDetail && route !is FeatureRoutes.Inventory.NewIssue &&
+                route !is FeatureRoutes.Inventory.Pickups && route !is FeatureRoutes.Inventory.FieldPickup &&
                 !(type == UserType.SALES && route is Installation.List),
             bottomBar = if (isTopLevel && bar.size > 1) bar else emptyList(),
             selected = selected,

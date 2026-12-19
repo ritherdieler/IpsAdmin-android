@@ -37,6 +37,10 @@ import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.AsyncImageViewer
 import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.Dashboard
 import com.dscorp.ispadmin.data.repository.InventoryRepository
 import com.dscorp.ispadmin.presentation.designsystem.components.EmptyState
+import com.dscorp.ispadmin.presentation.fcm.ACTION_OPEN_PICKUPS
+import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.FieldPickupRoute
+import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.PickupListRoute
+import com.dscorp.ispadmin.presentation.ui.features.main.PendingInventoryNavigation
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssueDetailRoute
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssueReportRoute
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.NewIssueRoute
@@ -210,6 +214,17 @@ private fun NavGraphContent(
     startDestination: Any,
 ) {
     val inventoryEnabled by koinInject<InventoryRepository>().isInventoryEnabled().collectAsStateWithLifecycle(initialValue = false)
+    val pendingInventory: PendingInventoryNavigation = koinInject()
+    val tapTarget by pendingInventory.target.collectAsStateWithLifecycle()
+    // A warehouse notification tap opens its list once the module is known to be on; with it off the tap just opens the app.
+    LaunchedEffect(tapTarget, inventoryEnabled) {
+        val target = tapTarget ?: return@LaunchedEffect
+        if (!inventoryEnabled) return@LaunchedEffect
+        pendingInventory.consume()
+        if (target.action == ACTION_OPEN_PICKUPS) {
+            navController.navigate(FeatureRoutes.Inventory.Pickups(target.scope?.name)) { launchSingleTop = true }
+        }
+    }
     NavHost(
         navController = navController,
         startDestination = startDestination,
@@ -667,6 +682,28 @@ private fun NavGraphContent(
                 onSent = {
                     navController.navigate(FeatureRoutes.Inventory.Issues) {
                         popUpTo<FeatureRoutes.Inventory.IssueDetail> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable<FeatureRoutes.Inventory.Pickups> { backStackEntry ->
+            PickupListRoute(
+                scope = backStackEntry.toRoute<FeatureRoutes.Inventory.Pickups>().scope,
+                role = currentUser?.type,
+                userId = currentUser?.id,
+                onBack = { navController.popBackStack() },
+                onOpenTicket = { ticketId -> navController.navigate(FeatureRoutes.SupportTicket.Detail(ticketId)) },
+            )
+        }
+        composable<FeatureRoutes.Inventory.FieldPickup> { backStackEntry ->
+            FieldPickupRoute(
+                ticketId = backStackEntry.toRoute<FeatureRoutes.Inventory.FieldPickup>().ticketId,
+                onBack = { navController.popBackStack() },
+                onDone = {
+                    // Back to the ticket list: the report is saved, the ticket stays open until the warehouse receives it.
+                    navController.navigate(FeatureRoutes.SupportTicket.List) {
+                        popUpTo<FeatureRoutes.Inventory.FieldPickup> { inclusive = true }
                         launchSingleTop = true
                     }
                 },

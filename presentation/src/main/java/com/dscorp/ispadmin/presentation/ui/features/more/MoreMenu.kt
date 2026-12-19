@@ -14,7 +14,7 @@ data class MoreMenu(val header: MoreHeader, val sections: List<MoreSection>, val
         private val SECTIONS = listOf(
             "Gestión" to listOf(MoreItem.PLANS, MoreItem.OUTLAYS, MoreItem.REGISTER_OUTLAY, MoreItem.REPORTS, MoreItem.INSTALLATION_ORDERS),
             "Suscripciones" to listOf(MoreItem.SUBSCRIPTIONS, MoreItem.REGISTER_SUBSCRIPTION, MoreItem.PENDING_SUBSCRIPTIONS),
-            "Tickets" to listOf(MoreItem.SUPPORT_TICKETS, MoreItem.CREATE_TICKET),
+            "Tickets" to listOf(MoreItem.SUPPORT_TICKETS, MoreItem.CREATE_TICKET, MoreItem.PICKUPS),
             "Red" to listOf(MoreItem.NETWORK_MAP, MoreItem.OLT_TOOLS),
         )
 

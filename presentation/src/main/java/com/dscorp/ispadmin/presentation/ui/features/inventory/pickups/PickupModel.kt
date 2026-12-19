@@ -1,0 +1,99 @@
+package com.dscorp.ispadmin.presentation.ui.features.inventory.pickups
+
+import com.dscorp.ispadmin.domain.model.User.UserType
+import com.dscorp.ispadmin.domain.model.inventory.PickupRow
+import com.dscorp.ispadmin.domain.model.inventory.PickupUnit
+import com.dscorp.ispadmin.domain.model.inventory.ReminderScope
+import java.text.Normalizer
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+const val PICKUP_ORIGIN = "INVENTORY"
+private const val PICKUP_CATEGORY = "recojo de equipo"
+
+private val MONTHS = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic")
+
+private fun normalizeCategory(raw: String): String =
+    Normalizer.normalize(raw, Normalizer.Form.NFD).filter { it.category != CharCategory.NON_SPACING_MARK }
+        .lowercase().trim().replace(Regex("\\s+"), " ")
+
+/** Ruling A7: a pickup ticket is made by the warehouse (origin INVENTORY) and carries the category «Recojo de equipo». */
+fun isPickupTicket(origin: String?, category: String): Boolean =
+    origin?.trim().equals(PICKUP_ORIGIN, ignoreCase = true) && normalizeCategory(category) == PICKUP_CATEGORY
+
+/** «31 días» / «1 día» / «hoy»; null when the date is unknown. Never negative. */
+fun daysSince(from: LocalDate?, today: LocalDate): Int? = from?.let { java.time.temporal.ChronoUnit.DAYS.between(it, today).toInt().coerceAtLeast(0) }
+
+fun daysLabel(days: Int): String = if (days == 1) "1 día" else "$days días"
+
+fun sinceBajaLabel(days: Int): String = when (days) {
+    0 -> "dada de baja hoy"
+    1 -> "dada de baja hace 1 día"
+    else -> "dada de baja hace $days días"
+}
+
+/** «17 nov 2026» */
+fun fullDate(date: LocalDate): String = "${date.dayOfMonth} ${MONTHS[date.monthValue - 1]} ${date.year}"
+
+fun dayLabel(at: LocalDateTime, today: LocalDate): String =
+    if (at.toLocalDate() == today) "Hoy" else "${at.dayOfMonth} ${MONTHS[at.monthValue - 1]}"
+
+/** «ONU VSOL V2804», «Antena LiteBeam M5»: the type word plus brand and model when the Core has them. */
+fun unitTitle(unit: PickupUnit): String {
+    val type = when (unit.type?.uppercase()) {
+        "ONU" -> "ONU"
+        "ROUTER" -> "Router"
+        "ANTENNA" -> "Antena"
+        "REPEATER" -> "Repetidor"
+        "TV_DECODER" -> "Decodificador"
+        else -> "Equipo"
+    }
+    return listOfNotNull(type, unit.brand?.takeIf { it.isNotBlank() }, unit.model?.takeIf { it.isNotBlank() }).joinToString(" ")
+}
+
+enum class PickupListMode(val title: String, val emptyTitle: String, val emptyMessage: String) {
+    MINE("Mis recojos", "No tienes recojos asignados", "Cuando te asignen un recojo de equipo, aparecerá aquí."),
+    UNASSIGNED("Sin asignar", "No hay recojos sin asignar", "Todos los recojos de equipo ya tienen técnico."),
+}
+
+/** Ruling A5: «Sin asignar» only for an «all» notice received by ADMIN or SECRETARY; technicians always see their own. */
+fun pickupListMode(scope: ReminderScope?, role: UserType?): PickupListMode = when (role) {
+    UserType.TECHNICIAN, null -> PickupListMode.MINE
+    else -> if (scope == ReminderScope.OWN) PickupListMode.MINE else PickupListMode.UNASSIGNED
+}
+
+/** One ticket of the list: the Core sends one row per unit, the screen shows one card per ticket. */
+data class PickupGroup(
+    val key: String,
+    val ticketId: Int?,
+    val customer: String?,
+    val subscriptionId: Int?,
+    val place: String?,
+    val articles: List<String>,
+    val days: Int?,
+    val overdue: Boolean,
+    val reported: Boolean,
+)
+
+/** Rows grouped per ticket, the oldest baja first (most days on top, unknown days last). */
+fun groupPickups(rows: List<PickupRow>): List<PickupGroup> =
+    rows.groupBy { it.ticketId?.let { id -> "t$id" } ?: "i${it.itemId}" }.map { (key, group) ->
+        val first = group.first()
+        PickupGroup(
+            key = key,
+            ticketId = first.ticketId,
+            customer = group.firstNotNullOfOrNull { it.customer },
+            subscriptionId = first.subscriptionId,
+            place = group.firstNotNullOfOrNull { it.place },
+            articles = group.mapNotNull { it.article?.takeIf { name -> name.isNotBlank() } },
+            days = group.mapNotNull { it.days }.maxOrNull(),
+            overdue = group.any { it.overdue },
+            reported = group.all { it.fieldReportedAt != null },
+        )
+    }.sortedWith(compareByDescending<PickupGroup> { it.days ?: -1 }.thenBy { it.customer.orEmpty() })
+
+/** Rows of the chosen list: the technician's own come already scoped by the Core; others are filtered here. */
+fun pickupRowsFor(mode: PickupListMode, role: UserType?, userId: Int?, rows: List<PickupRow>): List<PickupRow> = when (mode) {
+    PickupListMode.UNASSIGNED -> rows.filter { it.technicianId == null }
+    PickupListMode.MINE -> if (role == UserType.TECHNICIAN) rows else rows.filter { it.technicianId != null && it.technicianId == userId }
+}

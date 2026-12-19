@@ -49,6 +49,8 @@ data class TicketDetail(
     val phone: String? = null,
     /** Mi GigaFiber side of the ticket (R2.5): preferred slot and the customer thread, read-only. */
     val customer: TicketCustomerInfo? = null,
+    /** Who created the ticket (the Core marks warehouse pickup tickets with INVENTORY). */
+    val origin: String? = null,
 ) {
     companion object {
         fun from(
@@ -109,6 +111,7 @@ data class TicketDetail(
                 canCancel = TicketAction.CANCEL in actions.overflow,
                 phone = ticket.phone.takeIf { it.isNotBlank() },
                 customer = TicketCustomerInfo.from(ticket, thread),
+                origin = ticket.origin,
             )
         }
 

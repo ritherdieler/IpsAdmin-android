@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Handyman
+import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Map
@@ -151,6 +152,7 @@ private fun MoreItem.icon(): ImageVector = when (this) {
     MoreItem.CREATE_TICKET -> Icons.Rounded.AddCircleOutline
     MoreItem.SUPPORT_TICKETS -> Icons.Rounded.ConfirmationNumber
     MoreItem.INSTALLATION_ORDERS -> Icons.Rounded.Handyman
+    MoreItem.PICKUPS -> Icons.Rounded.Inventory2
     MoreItem.PENDING_SUBSCRIPTIONS -> Icons.Rounded.CloudSync
     MoreItem.OUTLAYS -> Icons.Rounded.ReceiptLong
     MoreItem.REGISTER_OUTLAY -> Icons.AutoMirrored.Rounded.TrendingDown
