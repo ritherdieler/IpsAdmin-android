@@ -3,6 +3,7 @@ package com.dscorp.ispadmin.presentation.ui.features.main
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -38,10 +39,12 @@ class MainActivity : FragmentActivity() {
     private val updateDeviceTokenUseCase: UpdateDeviceTokenUseCase by inject()
     private val themePreferences: ThemePreferences by inject()
     private val inventoryRepository: InventoryRepository by inject()
+    private val pendingInventoryNavigation: PendingInventoryNavigation by inject()
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingInventoryNavigation.readFrom(intent)
         checkNotificationPermission()
         fcmTopicManager = FcmTopicManager(FirebaseMessaging.getInstance())
         setupUserProfile()
@@ -64,6 +67,12 @@ class MainActivity : FragmentActivity() {
         }
 
 
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingInventoryNavigation.readFrom(intent)
     }
 
     private fun updateFcmToken() {

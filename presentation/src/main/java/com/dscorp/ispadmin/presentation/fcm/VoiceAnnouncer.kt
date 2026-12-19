@@ -79,6 +79,11 @@ class VoiceAnnouncer(
         @Volatile
         private var instance: VoiceAnnouncer? = null
 
+        /** Lets tests speak through a fake engine; null restores the Android one. */
+        fun setInstanceForTesting(announcer: VoiceAnnouncer?) {
+            instance = announcer
+        }
+
         fun get(context: Context): VoiceAnnouncer = instance ?: synchronized(this) {
             instance ?: VoiceAnnouncer { onReady -> AndroidSpeechEngine(context.applicationContext, onReady) }
                 .also { instance = it }

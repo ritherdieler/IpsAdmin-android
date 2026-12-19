@@ -15,7 +15,10 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.dscorp.ispadmin.R
 import com.dscorp.ispadmin.data.repository.IRepository
+import com.dscorp.ispadmin.domain.model.inventory.ReminderScope
+import com.dscorp.ispadmin.presentation.ui.features.main.InventoryTarget
 import com.dscorp.ispadmin.presentation.ui.features.main.MainActivity
+import com.dscorp.ispadmin.presentation.ui.features.main.PendingInventoryNavigation
 import com.dscorp.ispadmin.presentation.ui.features.main.permissions.FcmTopicManager
 import com.dscorp.ispadmin.presentation.ui.features.supportTicket.list.TICKET_ID
 import com.dscorp.ispadmin.presentation.ui.features.supportTicket.list.TicketActivity
@@ -92,6 +95,11 @@ class CloudMessagingService : FirebaseMessagingService() {
     companion object {
         const val CHANNEL_ID = "MyChannelId"
         const val NOTIFICATION_ID = 1
+
+        /** Fixed ids far from ticket ids: a new reminder, alert or pickup notice replaces the previous one. */
+        const val REMINDER_NOTIFICATION_ID = 2_100_001
+        const val INVENTORY_ALERT_NOTIFICATION_ID = 2_100_002
+        const val PICKUPS_NOTICE_NOTIFICATION_ID = 2_100_003
     }
 }
 
@@ -115,7 +123,7 @@ data class FcmMessage(
 enum class FcmMessageType {
     PAYMENT, ADVERTISING, GENERAL, INFO, ASSISTANCE_TICKET, PAYMENT_CRITICAL,
     PAYMENT_WARNING, PAYMENT_INFO, PAYMENT_SUCCESS, APP_MANAGEMENT, INSTALLATION_ORDER, TECHNICIAN_ASSIGNED_INSTALLATION_ORDER, SALES_ASSIGNED_INSTALLATION_ORDER, SALES_CLOSED_INSTALLATION_ORDER,
-    WHATSAPP_INBOUND
+    WHATSAPP_INBOUND, INVENTORY_REMINDER, INVENTORY_ALERT
 }
 
 // Keys para la gestión de acciones
@@ -228,6 +236,7 @@ class MessageHandlerRegistryImpl : MessageHandlerRegistry {
         registerHandler(AssistanceTicketHandler(service))
         registerHandler(InstallationOrderHandler(service))
         registerHandler(AppManagementHandler(service))
+        registerHandler(InventoryReminderHandler(service))
         registerHandler(DefaultNotificationHandler(service))
     }
 }
@@ -246,6 +255,33 @@ class AssistanceTicketHandler(private val service: CloudMessagingService) : Mess
     }
 
     override fun handleMessage(message: FcmMessage, rawMessage: RemoteMessage) {
+        val groupedPickups = message.dataMap()[INVENTORY_ACTION_KEY] == ACTION_OPEN_PICKUPS ||
+            message.id.toIntOrNull() == null
+        if (groupedPickups) {
+            // The grouped "N recojos nuevos" notice has no ticket id: it opens the pickup list.
+            showPickupsNotice(message)
+        } else {
+            showTicket(message)
+        }
+
+        // Only new tickets come on this topic (status changes use the admins topic).
+        val topic = rawMessage.from?.substringAfterLast("/", "")
+        if (topic == FcmTopics.ASSISTANCE_TICKET) {
+            VoiceAnnouncer.get(service).announce(ticketSpeech(message))
+        }
+    }
+
+    private fun showPickupsNotice(message: FcmMessage) {
+        val pendingIntent = inventoryTapPendingIntent(
+            service, CloudMessagingService.PICKUPS_NOTICE_NOTIFICATION_ID,
+            InventoryTarget(ACTION_OPEN_PICKUPS, scope = null),
+        )
+        notificationManager.showNotification(
+            message.title, message.message, pendingIntent, CloudMessagingService.PICKUPS_NOTICE_NOTIFICATION_ID,
+        )
+    }
+
+    private fun showTicket(message: FcmMessage) {
         val intent = Intent(service, TicketActivity::class.java).apply {
             putExtra(TICKET_ID, message.id)
         }
@@ -258,12 +294,6 @@ class AssistanceTicketHandler(private val service: CloudMessagingService) : Mess
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         notificationManager.showNotification(message.title, message.message, pendingIntent, ticketId)
-
-        // Only new tickets come on this topic (status changes use the admins topic).
-        val topic = rawMessage.from?.substringAfterLast("/", "")
-        if (topic == FcmTopics.ASSISTANCE_TICKET) {
-            VoiceAnnouncer.get(service).announce(ticketSpeech(message))
-        }
     }
 }
 
@@ -368,5 +398,78 @@ class DefaultNotificationHandler(private val service: CloudMessagingService) : M
 
     override fun handleMessage(message: FcmMessage, rawMessage: RemoteMessage) {
         notificationManager.showNotification(message.title, message.message)
+    }
+}
+
+const val INVENTORY_ACTION_KEY = "action"
+const val INVENTORY_SCOPE_KEY = "scope"
+const val ACTION_OPEN_PICKUPS = "open_pickups"
+
+/**
+ * The Core sends `data` as a JSON string inside `body` (Gson leaves it a String), and omits it when
+ * empty (null despite the non-null field). Reads both shapes and never throws.
+ */
+fun FcmMessage.dataMap(): Map<String, String> {
+    val raw: Any? = data
+    return when (raw) {
+        is Map<*, *> -> raw.entries.mapNotNull { (k, v) -> if (k is String && v != null) k to v.toString() else null }.toMap()
+        is String -> runCatching {
+            Gson().fromJson(raw, Map::class.java)
+                ?.entries?.mapNotNull { (k, v) -> if (k is String && v != null) k to v.toString() else null }
+                ?.toMap()
+        }.getOrNull().orEmpty()
+        else -> emptyMap()
+    }
+}
+
+private fun inventoryTapPendingIntent(context: Context, requestCode: Int, target: InventoryTarget): PendingIntent =
+    PendingIntent.getActivity(
+        context, requestCode, PendingInventoryNavigation.tapIntent(context, target),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+/**
+ * Warehouse push: the pickup reminder (one notification that replaces the previous one, read aloud)
+ * and the admin alerts (own notification, no voice).
+ */
+class InventoryReminderHandler(private val service: CloudMessagingService) : MessageHandler {
+    private val notificationManager: NotificationManagerWrapper by lazy {
+        NotificationManagerWrapperImpl(service)
+    }
+
+    override fun canHandle(messageType: FcmMessageType): Boolean =
+        messageType == FcmMessageType.INVENTORY_REMINDER || messageType == FcmMessageType.INVENTORY_ALERT
+
+    override fun handleMessage(message: FcmMessage, rawMessage: RemoteMessage) {
+        when (message.type) {
+            FcmMessageType.INVENTORY_REMINDER -> showReminder(message)
+            FcmMessageType.INVENTORY_ALERT -> notificationManager.showNotification(
+                message.title, message.message,
+                PendingIntent.getActivity(
+                    service, CloudMessagingService.INVENTORY_ALERT_NOTIFICATION_ID,
+                    Intent(service, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    },
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+                CloudMessagingService.INVENTORY_ALERT_NOTIFICATION_ID,
+            )
+            else -> Unit
+        }
+    }
+
+    private fun showReminder(message: FcmMessage) {
+        val data = message.dataMap()
+        val target = InventoryTarget(
+            action = data[INVENTORY_ACTION_KEY] ?: ACTION_OPEN_PICKUPS,
+            scope = ReminderScope.from(data[INVENTORY_SCOPE_KEY]),
+        )
+        notificationManager.showNotification(
+            message.title, message.message,
+            inventoryTapPendingIntent(service, CloudMessagingService.REMINDER_NOTIFICATION_ID, target),
+            CloudMessagingService.REMINDER_NOTIFICATION_ID,
+        )
+        // The announcer queues while the engine starts and speaks texts one after another.
+        VoiceAnnouncer.get(service).announce(message.speech?.takeIf { it.isNotBlank() } ?: message.message)
     }
 }
