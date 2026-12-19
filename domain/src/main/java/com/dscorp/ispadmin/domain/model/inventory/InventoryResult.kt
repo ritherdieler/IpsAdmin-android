@@ -7,6 +7,6 @@ sealed interface InventoryResult<out T> {
     /** The Core answered 503 with code MODULE_DISABLED. */
     data object ModuleOff : InventoryResult<Nothing>
 
-    /** [message] is ready to show: the Core's own text for rule errors, a friendly one otherwise. */
-    data class Failure(val message: String) : InventoryResult<Nothing>
+    /** [message] is ready to show: the Core's own text for rule errors, a friendly one otherwise. [code] is the HTTP status when the Core answered. */
+    data class Failure(val message: String, val code: Int? = null) : InventoryResult<Nothing>
 }

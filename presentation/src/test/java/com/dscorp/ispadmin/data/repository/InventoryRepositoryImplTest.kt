@@ -114,7 +114,7 @@ class InventoryRepositoryImplTest {
         val second = repository.getIssues()
 
         assertTrue(first is InventoryResult.Failure)
-        assertEquals(InventoryResult.Failure(INVENTORY_GENERIC_FAILURE_MESSAGE), second)
+        assertEquals(InventoryResult.Failure(INVENTORY_GENERIC_FAILURE_MESSAGE, 500), second)
     }
 
     @Test
@@ -125,8 +125,8 @@ class InventoryRepositoryImplTest {
         val conflict = repository.requestIssue(NewIssue(installationOrderId = 55, lines = emptyList()))
         val bad = repository.getIssue(1)
 
-        assertEquals(InventoryResult.Failure("La orden 55 ya tiene abierta la salida S-0003."), conflict)
-        assertEquals(InventoryResult.Failure("La serie X no se entregó en esta salida."), bad)
+        assertEquals(InventoryResult.Failure("La orden 55 ya tiene abierta la salida S-0003.", 409), conflict)
+        assertEquals(InventoryResult.Failure("La serie X no se entregó en esta salida.", 400), bad)
     }
 
     @Test

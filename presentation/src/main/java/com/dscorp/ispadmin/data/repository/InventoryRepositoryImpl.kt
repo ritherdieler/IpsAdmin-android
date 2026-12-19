@@ -87,6 +87,6 @@ class InventoryRepositoryImpl(private val api: InventoryApiService) : InventoryR
         }
         val coreMessage = json?.get("message")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }
         val carriesCoreText = code() in setOf(400, 403, 404, 409)
-        return InventoryResult.Failure(if (carriesCoreText && coreMessage != null) coreMessage else INVENTORY_GENERIC_FAILURE_MESSAGE)
+        return InventoryResult.Failure(if (carriesCoreText && coreMessage != null) coreMessage else INVENTORY_GENERIC_FAILURE_MESSAGE, code())
     }
 }

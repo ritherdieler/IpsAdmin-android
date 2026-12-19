@@ -68,6 +68,8 @@ data class NewIssueUiState(
     val catalog: List<Article> = emptyList(),
     val sending: Boolean = false,
     val sendError: String? = null,
+    /** The error will not go away by resending (409 with no open issue to show): hide «Reintentar». */
+    val sendBlocked: Boolean = false,
     val existing: ExistingIssue? = null,
     val navigation: NewIssueNavigation? = null,
 ) {
@@ -213,20 +215,25 @@ class NewIssueViewModel(
             installationOrderId = orderId,
             lines = current.lines.mapNotNull { line -> line.quantity?.takeIf { it.signum() > 0 }?.let { SuggestedLine(line.articleId, it) } },
         )
-        state.update { it.copy(sending = true, sendError = null) }
+        state.update { it.copy(sending = true, sendError = null, sendBlocked = false) }
         viewModelScope.launch(mainImmediate) {
             when (val result = inventory.requestIssue(request)) {
-                is InventoryResult.Success -> state.update { it.copy(sending = false, navigation = NewIssueNavigation.Sent) }
+                // `sending` stays true on success: the screen is about to leave and a late tap must not send again.
+                is InventoryResult.Success -> state.update { it.copy(navigation = NewIssueNavigation.Sent) }
                 InventoryResult.ModuleOff -> state.update { it.copy(sending = false, moduleOff = true) }
-                is InventoryResult.Failure -> handleFailure(result.message)
+                is InventoryResult.Failure -> handleFailure(result)
             }
         }
     }
 
-    private suspend fun handleFailure(message: String) {
-        val existing = if (message.contains("abierta", ignoreCase = true)) findOpenIssue() else null
+    private suspend fun handleFailure(failure: InventoryResult.Failure) {
+        val conflict = failure.code == HTTP_CONFLICT
+        val existing = if (conflict) findOpenIssue() else null
         state.update {
-            if (existing != null) it.copy(sending = false, existing = ExistingIssue(message, existing)) else it.copy(sending = false, sendError = message)
+            when {
+                existing != null -> it.copy(sending = false, existing = ExistingIssue(failure.message, existing))
+                else -> it.copy(sending = false, sendError = failure.message, sendBlocked = conflict)
+            }
         }
     }
 
@@ -246,6 +253,7 @@ class NewIssueViewModel(
     fun navigationHandled() = state.update { it.copy(navigation = null) }
 
     private companion object {
+        const val HTTP_CONFLICT = 409
         val OPEN_STATUSES = setOf(IssueStatus.REQUESTED, IssueStatus.DELIVERED, IssueStatus.REPORTED)
     }
 }

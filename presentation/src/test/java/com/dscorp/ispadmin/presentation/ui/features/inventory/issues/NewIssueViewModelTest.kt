@@ -152,7 +152,7 @@ class NewIssueViewModelTest {
     fun existingOpenIssueOpensIt() = runTest(dispatcher) {
         val viewModel = loaded()
         val coreMessage = "La orden 1216 ya tiene abierta la salida S-0007."
-        coEvery { inventory.requestIssue(any()) } returns InventoryResult.Failure(coreMessage)
+        coEvery { inventory.requestIssue(any()) } returns InventoryResult.Failure(coreMessage, 409)
         coEvery { inventory.getIssues(installationOrderId = 1216) } returns InventoryResult.Success(
             listOf(summary(5, IssueStatus.CANCELLED), summary(7, IssueStatus.REQUESTED)),
         )
@@ -241,5 +241,46 @@ class NewIssueViewModelTest {
         assertTrue(viewModel.uiState.value.loaded)
         assertTrue(viewModel.uiState.value.lines.isEmpty())
         assertFalse(viewModel.uiState.value.canSend)
+    }
+
+    @Test
+    fun badRequestMentioningOpenIsNotAConflict() = runTest(dispatcher) {
+        val viewModel = loaded()
+        coEvery { inventory.requestIssue(any()) } returns InventoryResult.Failure("La cantidad abierta no es válida.", 400)
+
+        viewModel.send()
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { inventory.getIssues(installationOrderId = any()) }
+        assertEquals("La cantidad abierta no es válida.", viewModel.uiState.value.sendError)
+        assertFalse(viewModel.uiState.value.sendBlocked)
+    }
+
+    @Test
+    fun conflictWithNoOpenIssueHidesRetry() = runTest(dispatcher) {
+        val viewModel = loaded()
+        coEvery { inventory.requestIssue(any()) } returns InventoryResult.Failure("La orden 1216 ya está cerrada.", 409)
+        coEvery { inventory.getIssues(installationOrderId = 1216) } returns InventoryResult.Success(listOf(summary(5, IssueStatus.CANCELLED)))
+
+        viewModel.send()
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.existing)
+        assertTrue(viewModel.uiState.value.sendBlocked)
+        assertEquals("La orden 1216 ya está cerrada.", viewModel.uiState.value.sendError)
+    }
+
+    @Test
+    fun sendingStaysLockedAfterSuccess() = runTest(dispatcher) {
+        val viewModel = loaded()
+        coEvery { inventory.requestIssue(any()) } returns InventoryResult.Success(issueDetail(9, IssueStatus.REQUESTED))
+
+        viewModel.send()
+        advanceUntilIdle()
+        viewModel.send()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { inventory.requestIssue(any()) }
+        assertTrue(viewModel.uiState.value.sending)
     }
 }
