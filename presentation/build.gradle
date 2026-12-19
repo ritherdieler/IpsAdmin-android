@@ -173,6 +173,8 @@ dependencies {
     implementation "androidx.camera:camera-view:1.4.2"
     // ML Kit bundled: detecta rostros localmente sin esperar descargas externas.
     implementation "com.google.mlkit:face-detection:16.1.7"
+    // ML Kit bundled: lee el codigo de barras con la serie de los equipos del almacen.
+    implementation "com.google.mlkit:barcode-scanning:17.3.0"
     // Lifecycle y ViewModel
     implementation "androidx.lifecycle:lifecycle-viewmodel-ktx:${rootProject.ext.lifecycleVersion}"
     implementation "androidx.lifecycle:lifecycle-runtime-ktx:${rootProject.ext.lifecycleVersion}"

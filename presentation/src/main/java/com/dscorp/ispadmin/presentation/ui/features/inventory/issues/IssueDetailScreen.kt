@@ -7,12 +7,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,22 +43,24 @@ import com.dscorp.ispadmin.presentation.util.clock12
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
+const val ISSUE_REPORT_BUTTON = "issue_detail_report"
+
 @Composable
-fun IssueDetailRoute(issueId: Long, onBack: () -> Unit, viewModel: IssueDetailViewModel = koinViewModel { parametersOf(issueId) }) {
+fun IssueDetailRoute(issueId: Long, onBack: () -> Unit, onReport: (Long) -> Unit = {}, viewModel: IssueDetailViewModel = koinViewModel { parametersOf(issueId) }) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(issueId) { viewModel.load() }
-    IssueDetailContent(state, onBack, viewModel::refresh)
+    IssueDetailContent(state, onBack, viewModel::refresh, onReport)
 }
 
-/** Read-only issue: what was ordered, what was delivered (with serials) and where it stands. «Rendir» comes later. */
+/** Read-only issue: what was ordered, what was delivered (with serials) and where it stands. «Rendir» appears once it is delivered. */
 @Composable
-fun IssueDetailContent(state: IssueDetailUiState, onBack: () -> Unit, onRetry: () -> Unit) {
+fun IssueDetailContent(state: IssueDetailUiState, onBack: () -> Unit, onRetry: () -> Unit, onReport: (Long) -> Unit = {}) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         ScreenTopBar(title = state.issue?.code ?: "Pedido", icon = Icons.AutoMirrored.Rounded.ArrowBack, iconDescription = "Atrás", onIconClick = onBack)
         val issue = state.issue
         when {
             state.moduleOff -> ModuleOffNotice()
-            issue != null -> IssueBody(issue)
+            issue != null -> IssueBody(issue, onReport)
             state.error != null -> ErrorState("No se pudo cargar el pedido", state.error, onRetry)
             else -> Column(Modifier.padding(16.dp)) { ListSkeleton(rows = 3, label = "Cargando pedido…") }
         }
@@ -63,7 +68,7 @@ fun IssueDetailContent(state: IssueDetailUiState, onBack: () -> Unit, onRetry: (
 }
 
 @Composable
-private fun IssueBody(issue: Issue) {
+private fun IssueBody(issue: Issue, onReport: (Long) -> Unit) {
     val colors = IspTheme.colors
     val status = issueStatusUi(issue.status)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -89,6 +94,11 @@ private fun IssueBody(issue: Issue) {
                     if (index > 0) HorizontalDivider(color = colors.track)
                     LineRow(line)
                 }
+            }
+        }
+        if (issue.status == IssueStatus.DELIVERED) {
+            Button(onClick = { onReport(issue.id) }, modifier = Modifier.fillMaxWidth().height(48.dp).testTag(ISSUE_REPORT_BUTTON)) {
+                Text("Rendir", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             }
         }
     }

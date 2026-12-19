@@ -38,6 +38,7 @@ import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.Dashboard
 import com.dscorp.ispadmin.data.repository.InventoryRepository
 import com.dscorp.ispadmin.presentation.designsystem.components.EmptyState
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssueDetailRoute
+import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssueReportRoute
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.NewIssueRoute
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssuesRoute
 import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.Installation
@@ -656,6 +657,19 @@ private fun NavGraphContent(
             IssueDetailRoute(
                 issueId = backStackEntry.toRoute<FeatureRoutes.Inventory.IssueDetail>().issueId,
                 onBack = { navController.popBackStack() },
+                onReport = { issueId -> navController.navigate(FeatureRoutes.Inventory.IssueReport(issueId)) },
+            )
+        }
+        composable<FeatureRoutes.Inventory.IssueReport> { backStackEntry ->
+            IssueReportRoute(
+                issueId = backStackEntry.toRoute<FeatureRoutes.Inventory.IssueReport>().issueId,
+                onBack = { navController.popBackStack() },
+                onSent = {
+                    navController.navigate(FeatureRoutes.Inventory.Issues) {
+                        popUpTo<FeatureRoutes.Inventory.IssueDetail> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
             )
         }
         composable<FeatureRoutes.Inventory.NewIssue> { backStackEntry ->

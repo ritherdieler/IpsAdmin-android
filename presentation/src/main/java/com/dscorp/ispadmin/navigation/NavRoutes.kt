@@ -177,6 +177,10 @@ sealed class NavRoutes {
 
             @Serializable
             data class IssueDetail(val issueId: Long) : Inventory()
+
+            /** «Rendir salida»: what the technician installed and what comes back. */
+            @Serializable
+            data class IssueReport(val issueId: Long) : Inventory()
         }
 
         @Serializable
@@ -261,6 +265,7 @@ sealed class NavRoutes {
                     Inventory.Issues::class.qualifiedName -> Inventory.Issues
                     Inventory.NewIssue::class.qualifiedName -> Inventory.NewIssue(0)
                     Inventory.IssueDetail::class.qualifiedName -> Inventory.IssueDetail(0)
+                    Inventory.IssueReport::class.qualifiedName -> Inventory.IssueReport(0)
 
                     SupportTicket.List::class.qualifiedName -> SupportTicket.List
                     SupportTicket.Create::class.qualifiedName -> SupportTicket.Create
