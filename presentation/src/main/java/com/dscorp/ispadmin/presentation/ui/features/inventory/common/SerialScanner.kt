@@ -2,6 +2,7 @@ package com.dscorp.ispadmin.presentation.ui.features.inventory.common
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -63,14 +64,18 @@ object SerialScannerTestTags {
 }
 
 /** Reads the text of the first barcode of a camera frame. The only thing the screens know about ML Kit. */
-fun interface SerialDetector {
+interface SerialDetector : AutoCloseable {
     /** Calls [onText] once per frame with the first barcode's text, or not at all when the frame has none. Must close [image]. */
     fun detect(image: ImageProxy, onText: (String) -> Unit)
+
+    override fun close() {}
 }
 
 /** ML Kit barcode reading with the bundled model: it works without Google Play downloads and without signal. */
 class MlKitSerialDetector : SerialDetector {
     private val scanner = BarcodeScanning.getClient()
+
+    override fun close() = scanner.close()
 
     @ExperimentalGetImage
     override fun detect(image: ImageProxy, onText: (String) -> Unit) {
@@ -96,8 +101,13 @@ fun SerialScanner(
     onSerial: (String) -> Unit,
     onDismiss: () -> Unit,
     startManual: Boolean = false,
-    detector: SerialDetector = remember { MlKitSerialDetector() },
+    detector: SerialDetector? = null,
 ) {
+    // A detector made here is closed here; one passed in belongs to the caller.
+    val own = remember { lazy { MlKitSerialDetector() } }
+    DisposableEffect(own) { onDispose { if (own.isInitialized()) own.value.close() } }
+    val active = detector ?: own.value
+    BackHandler(onBack = onDismiss)
     val context = LocalContext.current
     var manual by rememberSaveable { mutableStateOf(startManual) }
     var hasPermission by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
@@ -110,7 +120,7 @@ fun SerialScanner(
         ScreenTopBar(title = title, icon = Icons.AutoMirrored.Rounded.ArrowBack, iconDescription = "Cerrar lector", onIconClick = onDismiss)
         when {
             manual -> ManualEntry(onSerial = onSerial, onUseCamera = { manual = false })
-            hasPermission -> CameraPreview(detector, onSerial, onManual = { manual = true })
+            hasPermission -> CameraPreview(active, onSerial, onManual = { manual = true })
             else -> PermissionRationale(denied, onAllow = { launcher.launch(Manifest.permission.CAMERA) }, onManual = { manual = true })
         }
     }
@@ -151,10 +161,12 @@ private fun CameraPreview(detector: SerialDetector, onSerial: (String) -> Unit, 
     val lifecycleOwner = LocalLifecycleOwner.current
     val executor = remember { Executors.newSingleThreadExecutor() }
     val delivered = remember { AtomicBoolean(false) }
+    val disposed = remember { AtomicBoolean(false) }
     var failed by remember { mutableStateOf(false) }
     var provider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     DisposableEffect(Unit) {
         onDispose {
+            disposed.set(true)
             provider?.unbindAll()
             executor.shutdown()
         }
@@ -171,6 +183,8 @@ private fun CameraPreview(detector: SerialDetector, onSerial: (String) -> Unit, 
                             scaleType = PreviewView.ScaleType.FILL_CENTER
                             val future = ProcessCameraProvider.getInstance(ctx)
                             future.addListener({
+                                // The screen may have left before the camera was ready: bind nothing on a dead executor.
+                                if (disposed.get()) return@addListener
                                 runCatching {
                                     val cameraProvider = future.get()
                                     val preview = Preview.Builder().build().also { it.setSurfaceProvider(surfaceProvider) }

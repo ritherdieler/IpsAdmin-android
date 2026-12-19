@@ -207,6 +207,7 @@ class IssueReportViewModelTest {
         assertEquals(ItemCondition.GOOD, sent.captured.retired[0].condition)
         assertEquals(true, sent.captured.retired[0].withCharger)
         assertFalse(sent.captured.retiredNone)
+        assertNull(sent.captured.retiredNote)
     }
 
     @Test
@@ -217,11 +218,21 @@ class IssueReportViewModelTest {
         viewModel.openScanner(ScanTarget.RETIRED)
         viewModel.onSerial("VSOL0029E1F0")
         viewModel.setRetiredNone(true)
-        assertTrue(viewModel.uiState.value.canSend)
         assertEquals("", viewModel.uiState.value.retired.identifier)
+        // The Core wants a reason of 5 to 500 characters: without it the report cannot go.
+        assertFalse(viewModel.uiState.value.canSend)
+        assertEquals(RETIRED_NONE_REASON_ERROR, viewModel.uiState.value.noteError)
+        viewModel.setRetiredNote("Casa  ")
+        assertFalse(viewModel.uiState.value.canSend)
+        viewModel.setRetiredNote("a".repeat(600))
+        assertEquals(500, viewModel.uiState.value.retiredNote.length)
+        viewModel.setRetiredNote("  El cliente ya la había entregado  ")
+        assertTrue(viewModel.uiState.value.canSend)
+        assertNull(viewModel.uiState.value.noteError)
         viewModel.send()
         advanceUntilIdle()
         assertTrue(sent.captured.retiredNone)
+        assertEquals("El cliente ya la había entregado", sent.captured.retiredNote)
         assertTrue(sent.captured.retired.isEmpty())
     }
 

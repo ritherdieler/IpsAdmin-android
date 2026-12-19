@@ -1,5 +1,6 @@
 package com.dscorp.ispadmin.presentation.ui.features.inventory.issues
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,6 +57,7 @@ import com.dscorp.ispadmin.presentation.theme.IspShapes
 import com.dscorp.ispadmin.presentation.theme.IspSpacing
 import com.dscorp.ispadmin.presentation.theme.IspTheme
 import com.dscorp.ispadmin.presentation.ui.features.inventory.ModuleOffNotice
+import com.dscorp.ispadmin.presentation.ui.features.inventory.common.SerialDetector
 import com.dscorp.ispadmin.presentation.ui.features.inventory.common.SerialScanner
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -71,6 +74,7 @@ object IssueReportTestTags {
     const val SCAN_UNITS = "report_scan_units"
     const val SCAN_RETIRED = "report_scan_retired"
     const val RETIRED_NONE = "report_retired_none"
+    const val RETIRED_NOTE = "report_retired_note"
     const val SCAN_AGAIN = "report_scan_again"
     const val TYPE_SERIAL = "report_type_serial"
     fun unit(lineId: Long) = "report_unit_$lineId"
@@ -93,6 +97,8 @@ class IssueReportActions(
     val onCloseScanner: () -> Unit = {},
     val onSerial: (String) -> Unit = {},
     val onRetryScan: (Boolean) -> Unit = {},
+    val onRetiredNote: (String) -> Unit = {},
+    val onDismissWrongSerial: () -> Unit = {},
     val onSend: () -> Unit = {},
 )
 
@@ -126,6 +132,8 @@ fun IssueReportRoute(
             onCloseScanner = viewModel::closeScanner,
             onSerial = viewModel::onSerial,
             onRetryScan = viewModel::retryScan,
+            onRetiredNote = viewModel::setRetiredNote,
+            onDismissWrongSerial = viewModel::dismissWrongSerial,
             onSend = viewModel::send,
         ),
     )
@@ -133,14 +141,16 @@ fun IssueReportRoute(
 
 /** a-ent-01 «App · Rendir la salida», a-cam-01 «Rendir un cambio de ONU» and a-err-01 «Serie que no corresponde». */
 @Composable
-fun IssueReportContent(state: IssueReportUiState, actions: IssueReportActions) {
+fun IssueReportContent(state: IssueReportUiState, actions: IssueReportActions, detector: SerialDetector? = null) {
     val scanner = state.scanner
     if (scanner != null) {
         val title = if (scanner.target == ScanTarget.RETIRED) "Escanea la unidad retirada" else "Escanea la serie"
-        SerialScanner(title = title, onSerial = actions.onSerial, onDismiss = actions.onCloseScanner, startManual = scanner.manual)
+        SerialScanner(title = title, onSerial = actions.onSerial, onDismiss = actions.onCloseScanner, startManual = scanner.manual, detector = detector)
         return
     }
     val issue = state.issue
+    // Back from the error screen returns to the report with every answer kept.
+    BackHandler(enabled = state.wrongSerial != null, onBack = actions.onDismissWrongSerial)
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         ScreenTopBar(title = "Rendir salida", icon = Icons.AutoMirrored.Rounded.ArrowBack, iconDescription = "Atrás", onIconClick = actions.onBack)
         when {
@@ -311,6 +321,19 @@ private fun RetiredSection(state: IssueReportUiState, actions: IssueReportAction
         ) {
             Text(if (state.retiredNone) "✓ No la retiré" else "No la retiré", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
         }
+        if (state.retiredNone) {
+            OutlinedTextField(
+                value = state.retiredNote,
+                onValueChange = actions.onRetiredNote,
+                modifier = Modifier.fillMaxWidth().testTag(IssueReportTestTags.RETIRED_NOTE),
+                enabled = !locked,
+                label = { Text(RETIRED_NONE_REASON_LABEL) },
+                isError = state.noteError != null,
+                supportingText = state.noteError?.let { message -> { Text(message) } },
+                shape = IspShapes.field,
+                minLines = 2,
+            )
+        }
     }
 }
 
@@ -327,7 +350,7 @@ private fun Footer(state: IssueReportUiState, actions: IssueReportActions) {
             }
         }
         if (state.isChange && !state.changeAnswered) {
-            Text("Indica la unidad que retiraste o toca «No la retiré».", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Indica la unidad que retiraste, o toca «No la retiré» y cuenta por qué.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(REPORT_FOOTER, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button(onClick = actions.onSend, enabled = state.canSend, modifier = Modifier.fillMaxWidth().height(TARGET).testTag(IssueReportTestTags.SEND)) {

@@ -5,12 +5,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.dscorp.ispadmin.domain.model.inventory.ArticleUnit
+import com.dscorp.ispadmin.presentation.ui.features.inventory.common.SerialDetector
 import com.dscorp.ispadmin.domain.model.inventory.Issue
 import com.dscorp.ispadmin.domain.model.inventory.IssueLine
 import com.dscorp.ispadmin.domain.model.inventory.IssueStatus
@@ -27,7 +30,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w390dp-h1600dp")
 class IssueReportScreenTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val onu = IssueLine(1, 1, "ONU", Tracking.SERIAL, ArticleUnit.UNIT, BigDecimal.ONE, BigDecimal.ONE, 10, "HWTC1531C0B6", null, null, null, null)
     private val router = IssueLine(2, 2, "Router", Tracking.SERIAL, ArticleUnit.UNIT, BigDecimal.ONE, BigDecimal.ONE, 20, "2231475001101", null, null, null, null)
@@ -71,6 +74,47 @@ class IssueReportScreenTest {
         compose.onNodeWithText("Retiraste al cliente").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(CHANGE_RETIRED_HINT).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(IssueReportTestTags.SEND).assertIsNotEnabled()
+    }
+
+    @Test
+    fun noneAsksForAReasonWithInlineError() {
+        var typed = ""
+        compose.setContent {
+            MaterialTheme { IssueReportContent(state(issue(ticket = 3440, lines = listOf(onu))) { copy(retiredNone = true) }, IssueReportActions(onRetiredNote = { typed = it })) }
+        }
+
+        compose.onNodeWithText(RETIRED_NONE_REASON_LABEL).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(RETIRED_NONE_REASON_ERROR).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(IssueReportTestTags.SEND).assertIsNotEnabled()
+        compose.onNodeWithTag(IssueReportTestTags.RETIRED_NOTE).performTextInput("Ya no estaba")
+        assertEquals("Ya no estaba", typed)
+    }
+
+    @Test
+    fun noneWithReasonEnablesSend() {
+        compose.setContent {
+            MaterialTheme { IssueReportContent(state(issue(ticket = 3440, lines = listOf(onu))) { copy(retiredNone = true, retiredNote = "Ya no estaba") }, IssueReportActions()) }
+        }
+        compose.onNodeWithTag(IssueReportTestTags.SEND).assertIsEnabled()
+    }
+
+    @Test
+    fun backFromWrongSerialReturnsToTheReport() {
+        var dismissed = 0
+        val wrong = WrongSerial("X1", "Esta serie no corresponde", "No es.", ScanTarget.UNITS)
+        compose.setContent { MaterialTheme { IssueReportContent(state { copy(wrongSerial = wrong) }, IssueReportActions(onDismissWrongSerial = { dismissed++ })) } }
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(1, dismissed)
+    }
+
+    @Test
+    fun backFromTheScannerClosesIt() {
+        var closed = 0
+        compose.setContent { MaterialTheme { IssueReportContent(state { copy(scanner = ScannerRequest(ScanTarget.UNITS, manual = true)) }, IssueReportActions(onCloseScanner = { closed++ }), detector = object : SerialDetector { override fun detect(image: androidx.camera.core.ImageProxy, onText: (String) -> Unit) = image.close() }) } }
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(1, closed)
     }
 
     @Test

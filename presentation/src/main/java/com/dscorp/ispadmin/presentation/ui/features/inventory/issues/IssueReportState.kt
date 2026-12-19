@@ -10,6 +10,10 @@ const val REPORT_LOAD_ERROR = "No se pudo cargar la salida. Revisa tu conexión 
 const val REPORT_NOT_DELIVERED = "Esta salida todavía no se puede rendir: secretaría debe entregarla primero."
 const val REPORT_FOOTER = "Es solo un informe: el stock se mueve cuando secretaría confirma."
 const val REPORT_SEND = "Enviar rendición"
+const val RETIRED_NONE_REASON_LABEL = "Por qué no la retiraste"
+const val RETIRED_NONE_REASON_ERROR = "Cuéntalo en al menos 5 letras."
+const val RETIRED_NOTE_MIN = 5
+const val RETIRED_NOTE_MAX = 500
 const val REPORT_OVER_DELIVERED = "No puede pasar de lo que llevaste."
 
 /** What the technician is scanning: one of the delivered units, or the unit taken back from the customer. */
@@ -54,6 +58,8 @@ data class IssueReportUiState(
     val materials: List<MaterialAnswer> = emptyList(),
     val retired: RetiredAnswer = RetiredAnswer(),
     val retiredNone: Boolean = false,
+    /** Why nothing was taken back; the Core requires 5 to 500 characters when [retiredNone] is set. */
+    val retiredNote: String = "",
     val scanner: ScannerRequest? = null,
     val wrongSerial: WrongSerial? = null,
     val sending: Boolean = false,
@@ -65,7 +71,10 @@ data class IssueReportUiState(
     /** A ticket issue is a ONU change: the unit taken back from the customer is part of the report. */
     val isChange: Boolean get() = issue?.assistanceTicketId != null
     val isEmpty: Boolean get() = issue != null && units.isEmpty() && materials.isEmpty()
-    val changeAnswered: Boolean get() = !isChange || retiredNone || retired.complete
+    val noteValid: Boolean get() = retiredNote.trim().length in RETIRED_NOTE_MIN..RETIRED_NOTE_MAX
+    /** The note is only asked for, and only checked, once «No la retiré» is chosen. */
+    val noteError: String? get() = if (retiredNone && !noteValid) RETIRED_NONE_REASON_ERROR else null
+    val changeAnswered: Boolean get() = !isChange || (retiredNone && noteValid) || (!retiredNone && retired.complete)
     val canSend: Boolean
         get() = issue != null && !sending && !sent && !isEmpty && materials.none { it.error != null } && changeAnswered
 }

@@ -83,6 +83,8 @@ class IssueReportViewModel(
     /** «No la retiré»: the answer is explicit, so a change ticket can be sent without a retired unit. */
     fun setRetiredNone(none: Boolean) = edit { it.copy(retiredNone = none, retired = if (none) RetiredAnswer() else it.retired) }
 
+    fun setRetiredNote(raw: String) = edit { it.copy(retiredNote = raw.take(RETIRED_NOTE_MAX)) }
+
     fun openScanner(target: ScanTarget, manual: Boolean = false) = edit { it.copy(scanner = ScannerRequest(target, manual), wrongSerial = null) }
 
     fun closeScanner() = state.update { it.copy(scanner = null) }
@@ -161,6 +163,7 @@ class IssueReportViewModel(
             returned = unitsLines(false) + materialLines { it.returned },
             retired = if (reportsRetired) listOfNotNull(retired.condition?.let { RetiredReport(retired.identifier, it, retired.withCharger) }) else emptyList(),
             retiredNone = current.isChange && current.retiredNone,
+            retiredNote = if (current.isChange && current.retiredNone) current.retiredNote.trim() else null,
         )
     }
 
