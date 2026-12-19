@@ -256,7 +256,7 @@ class AssistanceTicketHandler(private val service: CloudMessagingService) : Mess
 
     override fun handleMessage(message: FcmMessage, rawMessage: RemoteMessage) {
         val groupedPickups = message.dataMap()[INVENTORY_ACTION_KEY] == ACTION_OPEN_PICKUPS ||
-            message.id.toIntOrNull() == null
+            message.id == PICKUPS_NOTICE_ID
         if (groupedPickups) {
             // The grouped "N recojos nuevos" notice has no ticket id: it opens the pickup list.
             showPickupsNotice(message)
@@ -404,6 +404,7 @@ class DefaultNotificationHandler(private val service: CloudMessagingService) : M
 const val INVENTORY_ACTION_KEY = "action"
 const val INVENTORY_SCOPE_KEY = "scope"
 const val ACTION_OPEN_PICKUPS = "open_pickups"
+const val PICKUPS_NOTICE_ID = "inventory-pickups"
 
 /**
  * The Core sends `data` as a JSON string inside `body` (Gson leaves it a String), and omits it when
@@ -462,7 +463,7 @@ class InventoryReminderHandler(private val service: CloudMessagingService) : Mes
         val data = message.dataMap()
         val target = InventoryTarget(
             action = data[INVENTORY_ACTION_KEY] ?: ACTION_OPEN_PICKUPS,
-            scope = ReminderScope.from(data[INVENTORY_SCOPE_KEY]),
+            scope = ReminderScope.from(data[INVENTORY_SCOPE_KEY]) ?: ReminderScope.OWN,
         )
         notificationManager.showNotification(
             message.title, message.message,

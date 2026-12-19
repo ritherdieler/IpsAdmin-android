@@ -27,6 +27,13 @@ class PendingInventoryNavigation {
         targetFrom(intent)?.let(::request)
     }
 
+    /** Reads the tap target and strips it from [intent], so a recreated activity cannot replay it. */
+    fun takeFrom(intent: Intent?) {
+        readFrom(intent)
+        intent?.removeExtra(EXTRA_ACTION)
+        intent?.removeExtra(EXTRA_SCOPE)
+    }
+
     fun consume() {
         _target.value = null
     }
@@ -34,6 +41,10 @@ class PendingInventoryNavigation {
     companion object {
         private const val EXTRA_ACTION = "inventory_action"
         private const val EXTRA_SCOPE = "inventory_scope"
+
+        /** An open MainActivity receives onNewIntent instead of being recreated (keeps in-progress work). */
+        const val TAP_FLAGS =
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
 
         fun targetFrom(intent: Intent?): InventoryTarget? {
             val action = intent?.getStringExtra(EXTRA_ACTION)?.takeIf { it.isNotBlank() } ?: return null
@@ -43,7 +54,7 @@ class PendingInventoryNavigation {
         /** The intent a notification tap sends to [MainActivity]. */
         fun tapIntent(context: Context, target: InventoryTarget): Intent =
             Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                flags = TAP_FLAGS
                 putExtra(EXTRA_ACTION, target.action)
                 target.scope?.let { putExtra(EXTRA_SCOPE, it.name) }
             }

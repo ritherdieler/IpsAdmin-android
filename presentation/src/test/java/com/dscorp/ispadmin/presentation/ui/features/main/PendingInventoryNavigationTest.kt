@@ -36,4 +36,25 @@ class PendingInventoryNavigationTest {
 
         assertEquals(InventoryTarget("open_pickups", ReminderScope.OWN), holder.target.value)
     }
+
+    @Test
+    fun takingFromAnIntentStripsItSoARecreatedActivityDoesNotReplayIt() {
+        val intent = PendingInventoryNavigation.tapIntent(app, InventoryTarget("open_pickups", ReminderScope.OWN))
+
+        holder.takeFrom(intent)
+        assertEquals(InventoryTarget("open_pickups", ReminderScope.OWN), holder.target.value)
+        holder.consume()
+        holder.takeFrom(intent)
+
+        assertNull(PendingInventoryNavigation.targetFrom(intent))
+        assertNull(holder.target.value)
+    }
+
+    @Test
+    fun theTapReusesAnOpenMainActivity() {
+        val flags = PendingInventoryNavigation.tapIntent(app, InventoryTarget("open_pickups", null)).flags
+
+        assertEquals(Intent.FLAG_ACTIVITY_SINGLE_TOP, flags and Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        assertEquals(Intent.FLAG_ACTIVITY_CLEAR_TOP, flags and Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    }
 }

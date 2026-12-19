@@ -164,6 +164,23 @@ class InventoryReminderHandlerTest {
     }
 
     @Test
+    fun otherNonNumericTicketIdKeepsTodaysBehaviour() {
+        receive(ticket(id = "abc", title = "Ticket raro"))
+
+        val tap = shadowOf(notifications.allNotifications.single().contentIntent).savedIntent
+        assertEquals(TicketActivity::class.java.name, tap.component?.className)
+        assertEquals("abc", tap.getStringExtra(com.dscorp.ispadmin.presentation.ui.features.supportTicket.list.TICKET_ID))
+    }
+
+    @Test
+    fun reminderWithoutScopeDefaultsToOwn() {
+        receive(push(type = "INVENTORY_REMINDER", id = "inventory-pickup-reminder", title = "R", data = """{"action":"open_pickups"}""", speech = null))
+
+        val tap = shadowOf(notifications.allNotifications.single().contentIntent).savedIntent
+        assertEquals(ReminderScope.OWN, PendingInventoryNavigation.targetFrom(tap)?.scope)
+    }
+
+    @Test
     fun normalAssistanceTicketPushIsUnchanged() {
         receive(ticket(id = "42", title = "Nuevo Ticket | Prioridad Alta"))
         engines.single().finishStart()

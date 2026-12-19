@@ -44,7 +44,8 @@ class MainActivity : FragmentActivity() {
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pendingInventoryNavigation.readFrom(intent)
+        // Only a fresh launch: a recreated activity would replay a tap that was already consumed.
+        if (savedInstanceState == null) pendingInventoryNavigation.takeFrom(intent)
         checkNotificationPermission()
         fcmTopicManager = FcmTopicManager(FirebaseMessaging.getInstance())
         setupUserProfile()
@@ -72,7 +73,7 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pendingInventoryNavigation.readFrom(intent)
+        pendingInventoryNavigation.takeFrom(intent)
     }
 
     private fun updateFcmToken() {

@@ -3,6 +3,7 @@ package com.dscorp.ispadmin.presentation.fcm
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import java.util.Locale
 import java.util.UUID
 
@@ -80,6 +81,7 @@ class VoiceAnnouncer(
         private var instance: VoiceAnnouncer? = null
 
         /** Lets tests speak through a fake engine; null restores the Android one. */
+        @VisibleForTesting
         fun setInstanceForTesting(announcer: VoiceAnnouncer?) {
             instance = announcer
         }
