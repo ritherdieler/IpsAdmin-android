@@ -390,13 +390,13 @@ fun RegisterSubscriptionFormScreen(
         if (uiState.showNoIssueWarning) {
             AlertDialog(
                 onDismissRequest = { viewModel.onIntent(RegisterSubscriptionIntent.DismissCloseWithoutIssue) },
-                title = { Text("Orden sin salida de almacén") },
+                title = { Text("Esta orden no tiene salida de almacén") },
                 text = {
                     Text("Esta orden no tiene salida de almacén registrada. Puedes cerrarla igual; secretaría lo verá en el resumen.")
                 },
                 confirmButton = {
                     Button(onClick = { viewModel.onIntent(RegisterSubscriptionIntent.ConfirmCloseWithoutIssue) }) {
-                        Text("Cerrar igual")
+                        Text("Cerrar la orden igual")
                     }
                 },
                 dismissButton = {
