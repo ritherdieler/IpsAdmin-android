@@ -29,12 +29,14 @@ class InventoryRepositoryImpl(private val api: InventoryApiService) : InventoryR
     override fun isInventoryEnabled(): Flow<Boolean> = enabled.asStateFlow()
 
     override suspend fun refreshCapabilities() {
-        enabled.value = try {
-            api.getCapabilities().inventory?.enabled == true
+        try {
+            enabled.value = api.getCapabilities().inventory?.enabled == true
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: IOException) {
+            // No signal in the field: keep what we knew so the tabs do not vanish offline.
         } catch (_: Exception) {
-            false
+            enabled.value = false
         }
     }
 

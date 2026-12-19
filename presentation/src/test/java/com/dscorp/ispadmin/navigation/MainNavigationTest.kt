@@ -37,6 +37,56 @@ class MainNavigationTest {
     }
 
     @Test
+    fun technicianTabsIncludeOrdersWhenEnabled() {
+        assertEquals(
+            listOf(MainDestination.TODAY, MainDestination.TICKETS, MainDestination.INSTALLATIONS, MainDestination.ORDERS, MainDestination.MORE),
+            MainNavigation.bottomBarFor(UserType.TECHNICIAN, inventoryEnabled = true),
+        )
+        assertEquals("Pedidos", MainDestination.ORDERS.label)
+        val chrome = MainNavigation.shellChrome(UserType.TECHNICIAN, FeatureRoutes.Inventory.Issues, inventoryEnabled = true)
+        assertEquals(MainDestination.ORDERS, chrome.selected)
+        assertFalse(chrome.showBack)
+        assertFalse(chrome.showTopBar)
+        assertTrue(MainNavigation.shellChrome(UserType.TECHNICIAN, FeatureRoutes.Inventory.IssueDetail(4), inventoryEnabled = true).showBack)
+    }
+
+    @Test
+    fun ordersHiddenWhenDisabled() {
+        assertEquals(MainNavigation.bottomBarFor(UserType.TECHNICIAN), MainNavigation.bottomBarFor(UserType.TECHNICIAN, inventoryEnabled = false))
+        UserType.entries.forEach { type ->
+            assertFalse(type.name, MainDestination.ORDERS in MainNavigation.bottomBarFor(type, inventoryEnabled = false))
+            if (type != UserType.TECHNICIAN) {
+                assertEquals(type.name, MainNavigation.bottomBarFor(type), MainNavigation.bottomBarFor(type, inventoryEnabled = true))
+                assertEquals(type.name, MainNavigation.moreItemsFor(type), MainNavigation.moreItemsFor(type, inventoryEnabled = true))
+            }
+        }
+        assertFalse(MoreItem.SUBSCRIPTIONS in MainNavigation.moreItemsFor(UserType.TECHNICIAN))
+    }
+
+    @Test
+    fun subscriptionsStayReachableForTechniciansWithOrdersTab() {
+        val reachable = MainNavigation.bottomBarFor(UserType.TECHNICIAN, inventoryEnabled = true).map { it.route } +
+            MainNavigation.moreItemsFor(UserType.TECHNICIAN, inventoryEnabled = true).map { it.route }
+        assertTrue(Subscription.Find in reachable)
+        assertTrue(Installation.List in reachable)
+        assertTrue(SupportTicket.List in reachable)
+        assertEquals(Subscription.Find, MainNavigation.moreItemsFor(UserType.TECHNICIAN, pendingCount = 0, inventoryEnabled = true).first { it.label == "Suscripciones" }.route)
+    }
+
+    @Test
+    fun inventoryRoutesResolve() {
+        assertEquals(FeatureRoutes.Inventory.Issues, FeatureRoutes.FromString(FeatureRoutes.Inventory.Issues::class.qualifiedName))
+        assertEquals(
+            FeatureRoutes.Inventory.IssueDetail(0),
+            FeatureRoutes.FromString("${FeatureRoutes.Inventory.IssueDetail::class.qualifiedName}/{issueId}"),
+        )
+        assertEquals(
+            FeatureRoutes.Inventory.NewIssue(0),
+            FeatureRoutes.FromString("${FeatureRoutes.Inventory.NewIssue::class.qualifiedName}/{orderId}"),
+        )
+    }
+
+    @Test
     fun `roles without operations only get more and start there`() {
         listOf(UserType.LOGISTIC, UserType.CLIENT).forEach { type ->
             assertEquals(type.name, listOf(MainDestination.MORE), MainNavigation.bottomBarFor(type))

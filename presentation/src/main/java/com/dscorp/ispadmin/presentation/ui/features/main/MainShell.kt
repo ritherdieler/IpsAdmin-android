@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -134,5 +135,6 @@ private fun MainDestination.icon(): ImageVector = when (this) {
     MainDestination.TICKETS -> Icons.Outlined.ConfirmationNumber
     MainDestination.CASH -> Icons.Outlined.CreditCard
     MainDestination.INSTALLATIONS -> Icons.Outlined.Handyman
+    MainDestination.ORDERS -> Icons.Outlined.Inventory2
     MainDestination.MORE -> Icons.Outlined.GridView
 }

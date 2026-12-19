@@ -166,6 +166,20 @@ sealed class NavRoutes {
         }
 
         @Serializable
+        sealed class Inventory : FeatureRoutes() {
+            /** «Pedidos» tab: the technician's equipment requests. */
+            @Serializable
+            object Issues : Inventory()
+
+            /** Request equipment for an installation order (built in the next task). */
+            @Serializable
+            data class NewIssue(val orderId: Int) : Inventory()
+
+            @Serializable
+            data class IssueDetail(val issueId: Long) : Inventory()
+        }
+
+        @Serializable
         sealed class Plan : FeatureRoutes() {
             @Serializable
             object List : Plan()
@@ -243,6 +257,10 @@ sealed class NavRoutes {
                     Installation.Assigned::class.qualifiedName -> Installation.Assigned
                     Installation.InProgress::class.qualifiedName -> Installation.InProgress
                     Installation.Closed::class.qualifiedName -> Installation.Closed
+
+                    Inventory.Issues::class.qualifiedName -> Inventory.Issues
+                    Inventory.NewIssue::class.qualifiedName -> Inventory.NewIssue(0)
+                    Inventory.IssueDetail::class.qualifiedName -> Inventory.IssueDetail(0)
 
                     SupportTicket.List::class.qualifiedName -> SupportTicket.List
                     SupportTicket.Create::class.qualifiedName -> SupportTicket.Create

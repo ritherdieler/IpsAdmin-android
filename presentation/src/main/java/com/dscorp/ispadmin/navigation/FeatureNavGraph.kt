@@ -1,5 +1,7 @@
 package com.dscorp.ispadmin.navigation
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Inventory2
 import androidx.lifecycle.compose.currentStateAsState
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -33,6 +35,10 @@ import com.dscorp.ispadmin.domain.usecase.subscription.OnuRegistrationOperationU
 import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes
 import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.AsyncImageViewer
 import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.Dashboard
+import com.dscorp.ispadmin.data.repository.InventoryRepository
+import com.dscorp.ispadmin.presentation.designsystem.components.EmptyState
+import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssueDetailRoute
+import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssuesRoute
 import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.Installation
 import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.Outlay
 import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.Payment
@@ -104,6 +110,8 @@ fun FeatureNavGraph(
 ) {
     val viewModel: MainViewModel = koinViewModel()
     val onuRegistrationOperationUseCase: OnuRegistrationOperationUseCase = koinInject()
+    val inventoryRepository: InventoryRepository = koinInject()
+    val inventoryEnabled by inventoryRepository.isInventoryEnabled().collectAsStateWithLifecycle(initialValue = false)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
@@ -136,7 +144,7 @@ fun FeatureNavGraph(
         return
     }
 
-    val chrome = MainNavigation.shellChrome(userType, currentRoute)
+    val chrome = MainNavigation.shellChrome(userType, currentRoute, inventoryEnabled)
     ExitOnRootBack(enabled = !chrome.showBack)
 
     MainShell(
@@ -633,6 +641,23 @@ private fun NavGraphContent(
                 imageUrl = imageUrl,
                 onDismiss = { navController.popBackStack() }
             )
+        }
+
+        // INVENTORY: «Pedidos» tab, issue detail and the request screen (placeholder until the request task)
+        composable<FeatureRoutes.Inventory.Issues> {
+            IssuesRoute(
+                onRequest = { orderId -> navController.navigate(FeatureRoutes.Inventory.NewIssue(orderId)) { launchSingleTop = true } },
+                onOpenIssue = { issueId -> navController.navigate(FeatureRoutes.Inventory.IssueDetail(issueId)) { launchSingleTop = true } },
+            )
+        }
+        composable<FeatureRoutes.Inventory.IssueDetail> { backStackEntry ->
+            IssueDetailRoute(
+                issueId = backStackEntry.toRoute<FeatureRoutes.Inventory.IssueDetail>().issueId,
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable<FeatureRoutes.Inventory.NewIssue> {
+            EmptyState(Icons.Rounded.Inventory2, "Pedir equipos", "Esta pantalla llega en la próxima actualización.")
         }
 
         // INSTALLATION MODULE

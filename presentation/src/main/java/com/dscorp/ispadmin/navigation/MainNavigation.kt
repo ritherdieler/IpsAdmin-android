@@ -15,11 +15,14 @@ enum class MainDestination(val label: String, val route: FeatureRoutes) {
     TICKETS("Tickets", SupportTicket.List),
     CASH("Caja", Payment.FindPayer),
     INSTALLATIONS("Instalaciones", Installation.List),
+    ORDERS("Pedidos", FeatureRoutes.Inventory.Issues),
     MORE("Más", FeatureRoutes.More),
 }
 
 /** Secondary entries listed in «Más», filtered by role. */
 enum class MoreItem(val label: String, val route: FeatureRoutes) {
+    /** Reachable from «Más» only for technicians while the warehouse bar replaces its Suscripciones tab. */
+    SUBSCRIPTIONS("Suscripciones", Subscription.Find),
     REGISTER_SUBSCRIPTION("Registrar suscripción", Subscription.Register()),
     CREATE_TICKET("Nuevo ticket", SupportTicket.Create),
     SUPPORT_TICKETS("Tickets de soporte", SupportTicket.List),
@@ -45,20 +48,23 @@ data class ShellChrome(
 object MainNavigation {
     private const val DEFAULT_TITLE = "IspAdmin"
 
-    fun bottomBarFor(type: UserType): List<MainDestination> = when (type) {
+    /** [inventoryEnabled] adds «Pedidos» for technicians (replacing Suscripciones, which moves to «Más»); other roles are unchanged. */
+    fun bottomBarFor(type: UserType, inventoryEnabled: Boolean = false): List<MainDestination> = when (type) {
         UserType.ADMIN -> listOf(MainDestination.HOME, MainDestination.SUBSCRIPTIONS, MainDestination.TICKETS, MainDestination.CASH, MainDestination.MORE)
         UserType.ACCOUNTANT -> listOf(MainDestination.HOME, MainDestination.SUBSCRIPTIONS, MainDestination.CASH, MainDestination.MORE)
         UserType.SECRETARY -> listOf(MainDestination.HOME, MainDestination.SUBSCRIPTIONS, MainDestination.CASH, MainDestination.TICKETS, MainDestination.MORE)
-        UserType.TECHNICIAN -> listOf(MainDestination.TODAY, MainDestination.TICKETS, MainDestination.INSTALLATIONS, MainDestination.SUBSCRIPTIONS, MainDestination.MORE)
+        UserType.TECHNICIAN ->
+            if (inventoryEnabled) listOf(MainDestination.TODAY, MainDestination.TICKETS, MainDestination.INSTALLATIONS, MainDestination.ORDERS, MainDestination.MORE)
+            else listOf(MainDestination.TODAY, MainDestination.TICKETS, MainDestination.INSTALLATIONS, MainDestination.SUBSCRIPTIONS, MainDestination.MORE)
         UserType.SALES -> listOf(MainDestination.INSTALLATIONS, MainDestination.SUBSCRIPTIONS, MainDestination.MORE)
         UserType.LOGISTIC, UserType.CLIENT -> listOf(MainDestination.MORE)
     }
 
     /** The role's entries; «Pendientes de envío» only while the offline queue still holds registrations. */
-    fun moreItemsFor(type: UserType, pendingCount: Int): List<MoreItem> =
-        moreItemsFor(type).filter { it != MoreItem.PENDING_SUBSCRIPTIONS || pendingCount > 0 }
+    fun moreItemsFor(type: UserType, pendingCount: Int, inventoryEnabled: Boolean = false): List<MoreItem> =
+        moreItemsFor(type, inventoryEnabled).filter { it != MoreItem.PENDING_SUBSCRIPTIONS || pendingCount > 0 }
 
-    fun moreItemsFor(type: UserType): List<MoreItem> = when (type) {
+    fun moreItemsFor(type: UserType, inventoryEnabled: Boolean = false): List<MoreItem> = when (type) {
         UserType.ADMIN -> listOf(
             MoreItem.REGISTER_SUBSCRIPTION, MoreItem.CREATE_TICKET, MoreItem.INSTALLATION_ORDERS,
             MoreItem.PENDING_SUBSCRIPTIONS, MoreItem.OUTLAYS, MoreItem.REGISTER_OUTLAY, MoreItem.PLANS, MoreItem.REPORTS, MoreItem.NETWORK_MAP, MoreItem.OLT_TOOLS, MoreItem.PROFILE,
@@ -71,7 +77,9 @@ object MainNavigation {
             MoreItem.CREATE_TICKET, MoreItem.INSTALLATION_ORDERS, MoreItem.PENDING_SUBSCRIPTIONS,
             MoreItem.OUTLAYS, MoreItem.REGISTER_OUTLAY, MoreItem.PROFILE,
         )
-        UserType.TECHNICIAN -> listOf(MoreItem.REGISTER_SUBSCRIPTION, MoreItem.PENDING_SUBSCRIPTIONS, MoreItem.NETWORK_MAP, MoreItem.PROFILE)
+        UserType.TECHNICIAN ->
+            (if (inventoryEnabled) listOf(MoreItem.SUBSCRIPTIONS) else emptyList()) +
+                listOf(MoreItem.REGISTER_SUBSCRIPTION, MoreItem.PENDING_SUBSCRIPTIONS, MoreItem.NETWORK_MAP, MoreItem.PROFILE)
         UserType.SALES, UserType.LOGISTIC, UserType.CLIENT -> listOf(MoreItem.PROFILE)
     }
 
@@ -105,6 +113,9 @@ object MainNavigation {
         is SupportTicket.Close -> "Cerrar ticket"
         is FeatureRoutes.AsyncImageViewer -> "Imagen"
         is Installation.List -> "Instalaciones"
+        is FeatureRoutes.Inventory.Issues -> "Pedidos"
+        is FeatureRoutes.Inventory.NewIssue -> "Pedir equipos"
+        is FeatureRoutes.Inventory.IssueDetail -> "Pedido"
         is Installation.Create -> "Nueva orden de instalación"
         is FeatureRoutes.Plan.List -> "Planes"
         is FeatureRoutes.Outlay.Register -> "Registrar egreso"
@@ -117,8 +128,8 @@ object MainNavigation {
         else -> DEFAULT_TITLE
     }
 
-    fun shellChrome(type: UserType, route: FeatureRoutes): ShellChrome {
-        val bar = bottomBarFor(type)
+    fun shellChrome(type: UserType, route: FeatureRoutes, inventoryEnabled: Boolean = false): ShellChrome {
+        val bar = bottomBarFor(type, inventoryEnabled)
         val selected = bar.firstOrNull { it.route == route }
         val isTopLevel = selected != null || route is FeatureRoutes.Home
         return ShellChrome(
@@ -129,6 +140,7 @@ object MainNavigation {
                 route !is SupportTicket.Detail && route !is SupportTicket.Close && route !is SupportTicket.Create && route !is Subscription.Register && route !is Payment.FindPayer &&
                 route !is Payment.SearchPayers && route !is Payment.Receipt && route !is Subscription.ChangePlan && route !is Subscription.ChangeNap && route !is Subscription.UpdateLocation && route !is Subscription.DeferCut && route !is Subscription.EditHolder &&
                 route !is FeatureRoutes.Outlay.Register && route !is FeatureRoutes.Outlay.Detail &&
+                route !is FeatureRoutes.Inventory.Issues && route !is FeatureRoutes.Inventory.IssueDetail &&
                 !(type == UserType.SALES && route is Installation.List),
             bottomBar = if (isTopLevel && bar.size > 1) bar else emptyList(),
             selected = selected,

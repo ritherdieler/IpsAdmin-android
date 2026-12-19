@@ -4,6 +4,12 @@ import com.dscorp.ispadmin.data.datasource.remote.InventoryApiService
 import com.dscorp.ispadmin.data.repository.InventoryRepository
 import com.dscorp.ispadmin.data.repository.InventoryRepositoryImpl
 import com.dscorp.ispadmin.presentation.ui.features.main.PendingInventoryNavigation
+import com.dscorp.ispadmin.presentation.ui.features.home.RepositoryFieldGateway
+import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssueDetailViewModel
+import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssuesViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import org.koin.core.qualifier.named
+import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 import retrofit2.Retrofit
 
@@ -11,4 +17,6 @@ val inventoryModule = module {
     single { get<Retrofit>().create(InventoryApiService::class.java) }
     single<InventoryRepository> { InventoryRepositoryImpl(get()) }
     single { PendingInventoryNavigation() }
+    viewModel { IssuesViewModel(get(), RepositoryFieldGateway(get(), get(), get()), get<CoroutineDispatcher>(named("mainImmediate"))) { java.time.Instant.now() } }
+    viewModel { (issueId: Long) -> IssueDetailViewModel(issueId, get(), get<CoroutineDispatcher>(named("mainImmediate"))) }
 }

@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.Flow
 
 /** Warehouse access for the staff app. Every call returns an [InventoryResult]; none throws on HTTP or network errors. */
 interface InventoryRepository {
-    /** Cached in memory. False until [refreshCapabilities] says otherwise, and false when the call fails. */
+    /** Cached in memory. False until [refreshCapabilities] says otherwise; keeps the last value when a refresh has no network, false on any other failure. */
     fun isInventoryEnabled(): Flow<Boolean>
 
     /** Reads GET /api/platform/capabilities; call it when the app opens and when a session starts. */

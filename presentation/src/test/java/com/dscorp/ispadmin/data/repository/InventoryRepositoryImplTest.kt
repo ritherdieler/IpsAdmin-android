@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -152,6 +153,26 @@ class InventoryRepositoryImplTest {
 
         server.enqueue(json(500, "{}"))
         repository.refreshCapabilities()
+        assertFalse(firstEnabled())
+    }
+
+    @Test
+    fun capabilityKeepsLastValueWhenThereIsNoNetwork() = runTest {
+        server.enqueue(json(200, """{"inventory":{"enabled":true}}"""))
+        repository.refreshCapabilities()
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+
+        repository.refreshCapabilities()
+
+        assertTrue(firstEnabled())
+    }
+
+    @Test
+    fun capabilityStartsFalseWhenFirstRefreshHasNoNetwork() = runTest {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+
+        repository.refreshCapabilities()
+
         assertFalse(firstEnabled())
     }
 
