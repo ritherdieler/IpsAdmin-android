@@ -118,6 +118,7 @@ object MainNavigation {
         is FeatureRoutes.Inventory.Issues -> "Pedidos"
         is FeatureRoutes.Inventory.NewIssue -> "Pedir equipos"
         is FeatureRoutes.Inventory.IssueDetail -> "Pedido"
+        is FeatureRoutes.Inventory.IssueReport -> "Rendir salida"
         is FeatureRoutes.Inventory.Pickups -> "Recojos"
         is FeatureRoutes.Inventory.FieldPickup -> "Registrar recojo"
         is FeatureRoutes.Inventory.PickupNote -> "No se pudo recoger"
@@ -145,11 +146,18 @@ object MainNavigation {
                 route !is SupportTicket.Detail && route !is SupportTicket.Close && route !is SupportTicket.Create && route !is Subscription.Register && route !is Payment.FindPayer &&
                 route !is Payment.SearchPayers && route !is Payment.Receipt && route !is Subscription.ChangePlan && route !is Subscription.ChangeNap && route !is Subscription.UpdateLocation && route !is Subscription.DeferCut && route !is Subscription.EditHolder &&
                 route !is FeatureRoutes.Outlay.Register && route !is FeatureRoutes.Outlay.Detail &&
-                route !is FeatureRoutes.Inventory.Issues && route !is FeatureRoutes.Inventory.IssueDetail && route !is FeatureRoutes.Inventory.NewIssue &&
+                route !is FeatureRoutes.Inventory.Issues && route !is FeatureRoutes.Inventory.IssueDetail && route !is FeatureRoutes.Inventory.IssueReport && route !is FeatureRoutes.Inventory.NewIssue &&
                 route !is FeatureRoutes.Inventory.Pickups && route !is FeatureRoutes.Inventory.FieldPickup && route !is FeatureRoutes.Inventory.PickupNote &&
                 !(type == UserType.SALES && route is Installation.List),
             bottomBar = if (isTopLevel && bar.size > 1) bar else emptyList(),
             selected = selected,
         )
     }
+
+    /**
+     * Where to send the user when the module turns off while «Pedidos» is open: the tab disappears from the bar, so the
+     * screen would be left without navigation. Null when nothing has to change (still on, or not answered yet).
+     */
+    fun redirectWhenModuleOff(type: UserType, route: FeatureRoutes, inventoryEnabled: Boolean, capabilitiesResolved: Boolean): FeatureRoutes? =
+        if (route is FeatureRoutes.Inventory.Issues && !inventoryEnabled && capabilitiesResolved) startRouteFor(type) else null
 }

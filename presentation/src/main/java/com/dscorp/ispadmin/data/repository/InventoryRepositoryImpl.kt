@@ -41,9 +41,8 @@ class InventoryRepositoryImpl(private val api: InventoryApiService) : InventoryR
             if (error.isModuleDisabled()) {
                 enabled.value = false
                 resolved.value = true
-            } else {
-                enabled.value = false
             }
+            // Any other HTTP failure (5xx, 401) says nothing about the module: keep what we knew and stay unresolved.
         } catch (_: IOException) {
             // No signal in the field: keep what we knew so the tabs do not vanish offline.
         } catch (_: Exception) {

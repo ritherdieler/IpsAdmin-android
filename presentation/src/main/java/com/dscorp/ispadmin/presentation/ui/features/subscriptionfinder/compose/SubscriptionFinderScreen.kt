@@ -77,7 +77,8 @@ fun SubscriptionFinderScreen(
     navController: NavController,
     viewModel: SubscriptionFinderViewModel = koinViewModel(),
     onShowMapSelector: (GeoLocation?) -> Unit,
-    onGetCurrentLocation: () -> Unit
+    onGetCurrentLocation: () -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val coroutinesScope = rememberCoroutineScope()
@@ -227,6 +228,7 @@ fun SubscriptionFinderScreen(
                 onOpenFilters = { showDateSearch = true },
                 onLoadMore = viewModel::loadNextPage,
                 onRetry = viewModel::reloadLastSearch,
+                onBack = onBack,
                 rowMenu = { subscription, expanded, onDismiss ->
                     SubscriptionRowMenu(
                         subscription = subscription,

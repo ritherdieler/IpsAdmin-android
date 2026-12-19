@@ -1,5 +1,6 @@
 package com.dscorp.ispadmin.presentation.ui.features.main
 
+import com.dscorp.ispadmin.domain.model.User.UserType
 import com.dscorp.ispadmin.domain.model.inventory.ReminderScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,5 +68,12 @@ class InventoryTapRoutingTest {
         assertEquals(emptyList<InventoryTarget>(), navigated)
         job.cancel()
         assertNotNull(pending.target.value)
+    }
+
+    @Test
+    fun onlyRolesWithPickupAccessOpenTheList() {
+        val allowed = setOf(UserType.ADMIN, UserType.SECRETARY, UserType.TECHNICIAN)
+        UserType.entries.forEach { assertEquals(it.name, it in allowed, canOpenPickups(it)) }
+        assertEquals(false, canOpenPickups(null))
     }
 }

@@ -2,6 +2,7 @@ package com.dscorp.ispadmin.presentation.ui.features.main
 
 import android.content.Context
 import android.content.Intent
+import com.dscorp.ispadmin.domain.model.User.UserType
 import com.dscorp.ispadmin.domain.model.inventory.ReminderScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,6 +64,9 @@ class PendingInventoryNavigation {
             }
     }
 }
+
+/** The Core serves the pickup list to ADMIN, SECRETARY and TECHNICIAN only; other roles may hear the reminder but the tap just opens the app. */
+fun canOpenPickups(role: UserType?): Boolean = role == UserType.ADMIN || role == UserType.SECRETARY || role == UserType.TECHNICIAN
 
 enum class InventoryTapDecision { WAIT, NAVIGATE, DROP }
 

@@ -178,14 +178,29 @@ class InventoryRepositoryImplTest {
     }
 
     @Test
-    fun capabilityTrueThenFalseWhenCallFails() = runTest {
+    fun capabilityKeepsLastValueWhenTheServerFails() = runTest {
         server.enqueue(json(200, """{"inventory":{"enabled":true}}"""))
         repository.refreshCapabilities()
         assertTrue(firstEnabled())
 
-        server.enqueue(json(500, "{}"))
+        listOf(500, 401, 502).forEach { code ->
+            server.enqueue(json(code, "{}"))
+            repository.refreshCapabilities()
+            assertTrue("HTTP $code", firstEnabled())
+        }
+        server.enqueue(json(200, """{"inventory":{"enabled":false}}"""))
         repository.refreshCapabilities()
         assertFalse(firstEnabled())
+    }
+
+    @Test
+    fun capabilityTurnsOffOnModuleDisabledAfterBeingOn() = runTest {
+        server.enqueue(json(200, """{"inventory":{"enabled":true}}"""))
+        repository.refreshCapabilities()
+        server.enqueue(json(503, """{"code":"MODULE_DISABLED"}"""))
+        repository.refreshCapabilities()
+        assertFalse(firstEnabled())
+        assertTrue(repository.capabilitiesResolved().first())
     }
 
     @Test

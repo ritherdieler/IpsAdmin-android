@@ -37,7 +37,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -48,6 +47,7 @@ import com.dscorp.ispadmin.presentation.designsystem.components.ListSkeleton
 import com.dscorp.ispadmin.presentation.designsystem.components.StaleBanner
 import com.dscorp.ispadmin.presentation.designsystem.components.StatusBadge
 import com.dscorp.ispadmin.presentation.theme.IspShapes
+import com.dscorp.ispadmin.presentation.theme.IspSpacing
 import com.dscorp.ispadmin.presentation.theme.IspTheme
 import com.dscorp.ispadmin.presentation.ui.features.inventory.ModuleOffNotice
 import org.koin.androidx.compose.koinViewModel
@@ -95,17 +95,17 @@ fun IssuesContent(
     onOpenIssue: (issueId: Long) -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text("Pedidos", fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
-            Text("Equipos para mis instalaciones", fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = IspSpacing.lg, vertical = IspSpacing.md)) {
+            Text("Pedidos", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text("Equipos para mis instalaciones", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         when {
             state.moduleOff -> ModuleOffNotice()
             state.groups == null && state.error != null -> ErrorState("No se pudieron cargar los pedidos", state.error, onRetry)
-            state.groups == null -> Column(Modifier.padding(16.dp)) { ListSkeleton(rows = 3, label = "Cargando pedidos…") }
+            state.groups == null -> Column(Modifier.padding(IspSpacing.lg)) { ListSkeleton(rows = 3, label = "Cargando pedidos…") }
             else -> {
                 (state.error ?: PARTIAL_NOTICE.takeIf { state.partial })?.let { text ->
-                    StaleBanner(if (state.error != null) "No se pudo actualizar. $text" else text, onRetry, Modifier.padding(horizontal = 16.dp).padding(top = 12.dp))
+                    StaleBanner(if (state.error != null) "No se pudo actualizar. $text" else text, onRetry, Modifier.padding(horizontal = IspSpacing.lg).padding(top = IspSpacing.md))
                 }
                 FilterChips(state, onFilter)
                 if (state.visible.isEmpty()) {
@@ -114,8 +114,8 @@ fun IssuesContent(
                 } else {
                     LazyColumn(
                         Modifier.fillMaxSize().testTag(IssuesTestTags.LIST),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = IspSpacing.lg, end = IspSpacing.lg, bottom = IspSpacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(IspSpacing.md),
                     ) {
                         items(state.visible, key = { it.key }) { card -> IssueCardItem(card, onRequest, onOpenIssue) }
                     }
@@ -133,7 +133,7 @@ private fun emptyCopy(filter: IssuesFilter): Pair<String, String> = when (filter
 
 @Composable
 private fun FilterChips(state: IssuesUiState, onFilter: (IssuesFilter) -> Unit) {
-    Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.padding(start = IspSpacing.lg, end = IspSpacing.lg, top = IspSpacing.lg, bottom = IspSpacing.md).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(IspSpacing.sm)) {
         IssuesFilter.entries.forEach { filter ->
             val count = when (filter) {
                 IssuesFilter.TODAY -> state.groups?.today?.size
@@ -156,12 +156,12 @@ private fun FilterChip(label: String, count: Int?, selected: Boolean, modifier: 
     ) {
         Row(
             Modifier.height(32.dp).background(container, IspShapes.pill).border(1.dp, if (selected) scheme.primary else scheme.outline, IspShapes.pill)
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = IspSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(IspSpacing.xs),
         ) {
-            Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = content)
-            count?.let { Text(it.toString(), Modifier.alpha(0.8f), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = content) }
+            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = content)
+            count?.let { Text(it.toString(), Modifier.alpha(0.8f), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, color = content) }
         }
     }
 }
@@ -171,35 +171,35 @@ private fun IssueCardItem(card: IssueCard, onRequest: (Int) -> Unit, onOpenIssue
     val colors = IspTheme.colors
     val open = card.issueId?.let { id -> Modifier.clickable(role = Role.Button) { onOpenIssue(id) } } ?: Modifier
     Column(
-        Modifier.fillMaxWidth().testTag(IssuesTestTags.card(card)).background(colors.card, IspShapes.card).then(open).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().testTag(IssuesTestTags.card(card)).background(colors.card, IspShapes.card).then(open).padding(horizontal = IspSpacing.lg, vertical = IspSpacing.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(card.code, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            Text(card.code, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.weight(1f))
             StatusBadge(card.statusUi.label, card.statusUi.tone)
         }
-        Text(card.customer, Modifier.padding(top = 8.dp), fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+        Text(card.customer, Modifier.padding(top = IspSpacing.sm), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         if (card.detail.isNotEmpty()) {
-            Text(card.detail, Modifier.padding(top = 4.dp), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(card.detail, Modifier.padding(top = IspSpacing.xs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(card.items, Modifier.padding(top = 8.dp), fontSize = 13.sp, lineHeight = 18.sp)
+        Text(card.items, Modifier.padding(top = IspSpacing.sm), style = MaterialTheme.typography.bodySmall)
         if (card.canPickUp) {
             val id = card.issueId
             Button(
                 onClick = { id?.let(onOpenIssue) },
-                modifier = Modifier.padding(top = 12.dp).fillMaxWidth().height(48.dp).testTag(IssuesTestTags.pickUp(card)),
+                modifier = Modifier.padding(top = IspSpacing.md).fillMaxWidth().height(48.dp).testTag(IssuesTestTags.pickUp(card)),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
-            ) { Text("Ver qué recoger", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+            ) { Text("Ver qué recoger", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold) }
         } else if (card.canRequest) {
             val orderId = card.orderId
             Button(
                 onClick = { orderId?.let(onRequest) },
-                modifier = Modifier.padding(top = 12.dp).fillMaxWidth().height(48.dp).testTag(IssuesTestTags.request(card)),
+                modifier = Modifier.padding(top = IspSpacing.md).fillMaxWidth().height(48.dp).testTag(IssuesTestTags.request(card)),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.selectedContainer, contentColor = colors.onSelectedContainer),
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Pedir equipos", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(IspSpacing.sm))
+                Text("Pedir equipos", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             }
         }
     }

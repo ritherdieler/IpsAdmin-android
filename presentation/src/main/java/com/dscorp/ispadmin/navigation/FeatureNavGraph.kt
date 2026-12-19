@@ -42,6 +42,7 @@ import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.FieldPicku
 import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.PickupListRoute
 import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.PickupNoteRoute
 import com.dscorp.ispadmin.presentation.ui.features.main.PendingInventoryNavigation
+import com.dscorp.ispadmin.presentation.ui.features.main.canOpenPickups
 import com.dscorp.ispadmin.presentation.ui.features.main.routeInventoryTap
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssueDetailRoute
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssueReportRoute
@@ -120,6 +121,7 @@ fun FeatureNavGraph(
     val onuRegistrationOperationUseCase: OnuRegistrationOperationUseCase = koinInject()
     val inventoryRepository: InventoryRepository = koinInject()
     val inventoryEnabled by inventoryRepository.isInventoryEnabled().collectAsStateWithLifecycle(initialValue = false)
+    val capabilitiesResolved by inventoryRepository.capabilitiesResolved().collectAsStateWithLifecycle(initialValue = false)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
@@ -152,6 +154,11 @@ fun FeatureNavGraph(
         return
     }
 
+    // «Pedidos» vanishes from the bar when the module turns off: do not leave the user on a screen without navigation.
+    MainNavigation.redirectWhenModuleOff(userType, currentRoute, inventoryEnabled, capabilitiesResolved)?.let { target ->
+        LaunchedEffect(target) { navController.navigateToRoot(target) }
+    }
+
     val chrome = MainNavigation.shellChrome(userType, currentRoute, inventoryEnabled)
     ExitOnRootBack(enabled = !chrome.showBack)
 
@@ -170,7 +177,7 @@ fun FeatureNavGraph(
 }
 
 /** Bottom-bar navigation: one copy of each root on the stack, keeping each tab's state. */
-private fun NavHostController.navigateToRoot(route: FeatureRoutes) {
+internal fun NavHostController.navigateToRoot(route: FeatureRoutes) {
     navigate(route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
@@ -222,7 +229,7 @@ private fun NavGraphContent(
     val inventory: InventoryRepository = koinInject()
     LaunchedEffect(tapTarget) {
         routeInventoryTap(pendingInventory, inventory.isInventoryEnabled(), inventory.capabilitiesResolved()) { target ->
-            if (target.action == ACTION_OPEN_PICKUPS) {
+            if (target.action == ACTION_OPEN_PICKUPS && canOpenPickups(currentUser?.type)) {
                 navController.navigate(FeatureRoutes.Inventory.Pickups(target.scope?.name)) { launchSingleTop = true }
             }
         }
@@ -337,9 +344,12 @@ private fun NavGraphContent(
             val showLocationSelector = remember { mutableStateOf(false) }
             val initialLocation = remember { mutableStateOf<GeoLocation?>(null) }
 
+            // A bottom-bar tab has no back arrow; reached from «Más» (technicians with the warehouse on) it does.
+            val reachedFromMore = currentUser?.type?.let { MainNavigation.shellChrome(it, Subscription.Find, inventoryEnabled).showBack } == true
             SubscriptionFinderScreen(
                 navController = navController,
                 viewModel = viewModel,
+                onBack = if (reachedFromMore) ({ navController.popBackStack() }) else null,
                 onShowMapSelector = { geoLocation ->
                     initialLocation.value = geoLocation
                     showLocationSelector.value = true
@@ -704,10 +714,8 @@ private fun NavGraphContent(
                 userId = currentUser?.id,
                 onBack = { navController.popBackStack() },
                 onDone = {
-                    // Back to the existing ticket list (no duplicate on the stack): the ticket stays open until the warehouse receives it.
-                    if (!navController.popBackStack<FeatureRoutes.SupportTicket.List>(inclusive = false)) {
-                        navController.navigate(FeatureRoutes.SupportTicket.List) { launchSingleTop = true }
-                    }
+                    // The ticket stays open until the warehouse receives it: land on the Tickets root with a clean stack.
+                    navController.navigateToRoot(FeatureRoutes.SupportTicket.List)
                 },
             )
         }

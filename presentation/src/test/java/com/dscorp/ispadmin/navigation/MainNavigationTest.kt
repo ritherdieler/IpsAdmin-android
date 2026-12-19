@@ -316,4 +316,38 @@ class MainNavigationTest {
         assertTrue(MoreItem.OLT_TOOLS in MainNavigation.moreItemsFor(UserType.ADMIN))
         UserType.entries.filter { it != UserType.ADMIN }.forEach { assertFalse(it.name, MoreItem.OLT_TOOLS in MainNavigation.moreItemsFor(it)) }
     }
+
+    private val inventoryRoutes: List<FeatureRoutes> =
+        FeatureRoutes.Inventory::class.sealedSubclasses.map { FeatureRoutes.FromString(it.qualifiedName) }
+
+    @Test
+    fun everyInventoryRouteDrawsItsOwnTopBar() {
+        assertTrue(inventoryRoutes.none { it is FeatureRoutes.Home })
+        assertEquals(7, inventoryRoutes.size)
+        UserType.entries.forEach { type ->
+            inventoryRoutes.forEach { route ->
+                assertFalse("$type $route", MainNavigation.shellChrome(type, route, inventoryEnabled = true).showTopBar)
+            }
+        }
+        assertEquals("Rendir salida", MainNavigation.screenTitle(FeatureRoutes.Inventory.IssueReport(1)))
+    }
+
+    @Test
+    fun leavingOrdersWhenTheModuleTurnsOff() {
+        val start = MainNavigation.startRouteFor(UserType.TECHNICIAN)
+        assertEquals(start, MainNavigation.redirectWhenModuleOff(UserType.TECHNICIAN, FeatureRoutes.Inventory.Issues, inventoryEnabled = false, capabilitiesResolved = true))
+        assertEquals(null, MainNavigation.redirectWhenModuleOff(UserType.TECHNICIAN, FeatureRoutes.Inventory.Issues, inventoryEnabled = false, capabilitiesResolved = false))
+        assertEquals(null, MainNavigation.redirectWhenModuleOff(UserType.TECHNICIAN, FeatureRoutes.Inventory.Issues, inventoryEnabled = true, capabilitiesResolved = true))
+        assertEquals(null, MainNavigation.redirectWhenModuleOff(UserType.TECHNICIAN, FeatureRoutes.Dashboard, inventoryEnabled = false, capabilitiesResolved = true))
+        assertEquals(MainDestination.TODAY, MainNavigation.shellChrome(UserType.TECHNICIAN, start).selected)
+    }
+
+    @Test
+    fun subscriptionsHasBackOnlyWhenItIsNotATab() {
+        assertTrue(MainNavigation.shellChrome(UserType.TECHNICIAN, Subscription.Find, inventoryEnabled = true).showBack)
+        assertFalse(MainNavigation.shellChrome(UserType.TECHNICIAN, Subscription.Find, inventoryEnabled = false).showBack)
+        listOf(UserType.ADMIN, UserType.ACCOUNTANT, UserType.SECRETARY, UserType.SALES).forEach { type ->
+            assertFalse(type.name, MainNavigation.shellChrome(type, Subscription.Find, inventoryEnabled = true).showBack)
+        }
+    }
 }
