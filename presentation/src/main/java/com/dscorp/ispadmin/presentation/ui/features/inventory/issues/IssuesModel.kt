@@ -42,9 +42,11 @@ data class IssueCard(
     val orderId: Int?,
     val issueId: Long?,
     val forToday: Boolean,
+    /** An order whose issue could not be checked (its detail failed to load): do not offer a new request. */
+    val unverified: Boolean = false,
 ) {
     val statusUi: IssueStatusUi get() = issueStatusUi(status)
-    val canRequest: Boolean get() = issueId == null && orderId != null
+    val canRequest: Boolean get() = issueId == null && orderId != null && !unverified
     val canPickUp: Boolean get() = issueId != null && status == IssueStatus.DELIVERED
 }
 
@@ -65,7 +67,7 @@ object IssuesModel {
      * [orders] are my open installation orders; [summaries] every issue of mine; [details] the full issues of the
      * active ones. An order joins the newest live issue that points at it (rejected or cancelled ones do not count).
      */
-    fun build(orders: List<InstallationOrderDto>, summaries: List<IssueSummary>, details: Map<Long, Issue>, today: LocalDate): IssueGroups {
+    fun build(orders: List<InstallationOrderDto>, summaries: List<IssueSummary>, details: Map<Long, Issue>, today: LocalDate, incomplete: Boolean = false): IssueGroups {
         val used = mutableSetOf<Long>()
         val orderCards = orders.sortedBy { it.scheduledDate }.map { order ->
             val issue = details.values
@@ -83,6 +85,7 @@ object IssuesModel {
                 orderId = order.id,
                 issueId = issue?.id,
                 forToday = scheduled == null || !scheduled.toLocalDate().isAfter(today),
+                unverified = incomplete && issue == null,
             )
         }
         val detailCards = details.values.filter { it.id !in used }.sortedByDescending { it.id }.map { issue ->

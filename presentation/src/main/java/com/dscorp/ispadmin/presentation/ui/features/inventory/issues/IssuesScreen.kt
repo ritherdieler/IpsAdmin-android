@@ -28,11 +28,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -48,11 +45,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dscorp.ispadmin.presentation.designsystem.components.EmptyState
 import com.dscorp.ispadmin.presentation.designsystem.components.ErrorState
 import com.dscorp.ispadmin.presentation.designsystem.components.ListSkeleton
+import com.dscorp.ispadmin.presentation.designsystem.components.StaleBanner
 import com.dscorp.ispadmin.presentation.designsystem.components.StatusBadge
 import com.dscorp.ispadmin.presentation.theme.IspShapes
 import com.dscorp.ispadmin.presentation.theme.IspTheme
 import com.dscorp.ispadmin.presentation.ui.features.inventory.ModuleOffNotice
 import org.koin.androidx.compose.koinViewModel
+
+const val PARTIAL_NOTICE = "Algunos pedidos se muestran sin su detalle."
 
 object IssuesTestTags {
     const val LIST = "issues_list"
@@ -62,23 +62,26 @@ object IssuesTestTags {
     fun card(card: IssueCard) = "issues_card_${card.key}"
 }
 
-/** «Pedidos» tab: loads once and refreshes every time the screen comes back (a request answered, a report sent). */
+/**
+ * Calls [onRefresh] every time the screen is entered (first time, back from the detail or from a request, tab
+ * reselected) and every time the app comes back to the foreground: a lifecycle observer replays ON_RESUME on attach.
+ */
 @Composable
-fun IssuesRoute(onRequest: (orderId: Int) -> Unit, onOpenIssue: (issueId: Long) -> Unit, viewModel: IssuesViewModel = koinViewModel()) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { viewModel.load() }
+internal fun RefreshOnEnter(onRefresh: () -> Unit) {
     val owner = LocalLifecycleOwner.current
-    var seenResume by remember { mutableStateOf(false) }
+    val current by rememberUpdatedState(onRefresh)
     DisposableEffect(owner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                if (seenResume) viewModel.refresh()
-                seenResume = true
-            }
-        }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) current() }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
+}
+
+/** «Pedidos» tab; see [RefreshOnEnter] for when it reloads. */
+@Composable
+fun IssuesRoute(onRequest: (orderId: Int) -> Unit, onOpenIssue: (issueId: Long) -> Unit, viewModel: IssuesViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    RefreshOnEnter(viewModel::refresh)
     IssuesContent(state, viewModel::select, viewModel::refresh, onRequest, onOpenIssue)
 }
 
@@ -101,6 +104,9 @@ fun IssuesContent(
             state.groups == null && state.error != null -> ErrorState("No se pudieron cargar los pedidos", state.error, onRetry)
             state.groups == null -> Column(Modifier.padding(16.dp)) { ListSkeleton(rows = 3, label = "Cargando pedidos…") }
             else -> {
+                (state.error ?: PARTIAL_NOTICE.takeIf { state.partial })?.let { text ->
+                    StaleBanner(if (state.error != null) "No se pudo actualizar. $text" else text, onRetry, Modifier.padding(horizontal = 16.dp).padding(top = 12.dp))
+                }
                 FilterChips(state, onFilter)
                 if (state.visible.isEmpty()) {
                     val (title, message) = emptyCopy(state.filter)
@@ -165,16 +171,16 @@ private fun IssueCardItem(card: IssueCard, onRequest: (Int) -> Unit, onOpenIssue
     val colors = IspTheme.colors
     val open = card.issueId?.let { id -> Modifier.clickable(role = Role.Button) { onOpenIssue(id) } } ?: Modifier
     Column(
-        Modifier.fillMaxWidth().testTag(IssuesTestTags.card(card)).background(colors.card, IspShapes.card).then(open).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().testTag(IssuesTestTags.card(card)).background(colors.card, IspShapes.card).then(open).padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(card.code, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.weight(1f))
             StatusBadge(card.statusUi.label, card.statusUi.tone)
         }
-        Text(card.customer, Modifier.padding(top = 6.dp), fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+        Text(card.customer, Modifier.padding(top = 8.dp), fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
         if (card.detail.isNotEmpty()) {
-            Text(card.detail, Modifier.padding(top = 2.dp), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(card.detail, Modifier.padding(top = 4.dp), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(card.items, Modifier.padding(top = 8.dp), fontSize = 13.sp, lineHeight = 18.sp)
         if (card.canPickUp) {

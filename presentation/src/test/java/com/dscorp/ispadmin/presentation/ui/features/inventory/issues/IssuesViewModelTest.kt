@@ -98,7 +98,7 @@ class IssuesViewModelTest {
         )
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.refresh()
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
@@ -134,7 +134,7 @@ class IssuesViewModelTest {
         coEvery { field.technicianOrders(7) } returns listOf(mine(1209))
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.refresh()
         advanceUntilIdle()
 
         val groups = viewModel.uiState.value.groups!!
@@ -154,7 +154,7 @@ class IssuesViewModelTest {
         coEvery { field.technicianOrders(7) } returns emptyList()
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.refresh()
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
@@ -168,7 +168,7 @@ class IssuesViewModelTest {
     fun errorRetry() = runTest(dispatcher) {
         coEvery { inventory.getIssues() } returns InventoryResult.Failure("Sin conexión. Revisa tu señal e inténtalo de nuevo.")
         val viewModel = viewModel()
-        viewModel.load()
+        viewModel.refresh()
         advanceUntilIdle()
         assertEquals("Sin conexión. Revisa tu señal e inténtalo de nuevo.", viewModel.uiState.value.error)
         assertNull(viewModel.uiState.value.groups)
@@ -189,7 +189,7 @@ class IssuesViewModelTest {
         coEvery { field.technicianOrders(7) } throws IllegalStateException("HTTP 500")
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.refresh()
         advanceUntilIdle()
 
         assertEquals(ORDERS_LOAD_ERROR, viewModel.uiState.value.error)
@@ -201,7 +201,7 @@ class IssuesViewModelTest {
         coEvery { inventory.getIssues() } returns InventoryResult.ModuleOff
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.refresh()
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.moduleOff)
@@ -214,12 +214,70 @@ class IssuesViewModelTest {
         coEvery { inventory.getIssues() } returns InventoryResult.Success(listOf(summary(3, IssueStatus.SETTLED)))
         coEvery { field.technicianOrders(7) } returns listOf(mine(1216))
         val viewModel = viewModel()
-        viewModel.load()
+        viewModel.refresh()
         advanceUntilIdle()
         assertEquals(listOf("OI-1216"), viewModel.uiState.value.visible.map { it.code })
 
         viewModel.select(IssuesFilter.CLOSED)
 
         assertEquals(listOf("S-0003"), viewModel.uiState.value.visible.map { it.code })
+    }
+
+    @Test
+    fun failedRefreshKeepsTheDataAndShowsTheError() = runTest(dispatcher) {
+        coEvery { inventory.getIssues() } returns InventoryResult.Success(emptyList())
+        coEvery { field.technicianOrders(7) } returns listOf(mine(1216))
+        val viewModel = viewModel()
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        coEvery { inventory.getIssues() } returns InventoryResult.Failure("Sin conexión.")
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals("Sin conexión.", viewModel.uiState.value.error)
+        assertEquals(listOf("OI-1216"), viewModel.uiState.value.visible.map { it.code })
+        assertFalse(viewModel.uiState.value.loading)
+    }
+
+    @Test
+    fun overlappingRefreshesRunOnce() = runTest(dispatcher) {
+        coEvery { inventory.getIssues() } returns InventoryResult.Success(emptyList())
+        coEvery { field.technicianOrders(7) } returns emptyList()
+        val viewModel = viewModel()
+
+        viewModel.refresh()
+        viewModel.refresh()
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { inventory.getIssues() }
+        viewModel.refresh()
+        advanceUntilIdle()
+        coVerify(exactly = 2) { inventory.getIssues() }
+    }
+
+    @Test
+    fun failedDetailDegradesOnlyThatCard() = runTest(dispatcher) {
+        coEvery { inventory.getIssues() } returns InventoryResult.Success(listOf(summary(1, IssueStatus.DELIVERED), summary(2, IssueStatus.REQUESTED)))
+        coEvery { inventory.getIssue(1) } returns InventoryResult.Failure("Sin conexión.")
+        coEvery { inventory.getIssue(2) } returns InventoryResult.Success(issue(2, IssueStatus.REQUESTED, 1213, null, line("ONU", "1")))
+        coEvery { field.technicianOrders(7) } returns listOf(mine(1209), mine(1213))
+        val viewModel = viewModel()
+
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNull(state.error)
+        assertTrue(state.partial)
+        val groups = state.groups!!
+        // The joined order keeps its issue; the order that could not be checked offers no new request.
+        assertEquals("ONU", groups.today.first { it.code == "OI-1213" }.items)
+        assertFalse(groups.today.first { it.code == "OI-1209" }.canRequest)
+        // The failed issue still shows from its summary, without items.
+        val degraded = groups.toReport.single()
+        assertEquals("S-0001", degraded.code)
+        assertEquals("2 artículos", degraded.items)
     }
 }

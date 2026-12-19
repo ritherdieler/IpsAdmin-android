@@ -9,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.dscorp.ispadmin.domain.model.inventory.IssueStatus
 import com.dscorp.ispadmin.presentation.ui.features.inventory.MODULE_OFF_TITLE
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -83,5 +85,40 @@ class IssuesScreenTest {
         show(IssuesUiState(moduleOff = true))
 
         compose.onNodeWithText(MODULE_OFF_TITLE).assertIsDisplayed()
+    }
+
+    @Test
+    fun staleDataShowsBannerWithRetry() {
+        var retries = 0
+        show(IssuesUiState(groups = groups, error = "Sin conexión."), onRetry = { retries++ })
+
+        compose.onNodeWithText("No se pudo actualizar. Sin conexión.").assertIsDisplayed()
+        compose.onNodeWithText("Listo para recoger").assertIsDisplayed()
+        compose.onNodeWithText("Reintentar").performClick()
+
+        assertEquals(1, retries)
+    }
+
+    @Test
+    fun partialDataShowsNotice() {
+        show(IssuesUiState(groups = groups, partial = true))
+
+        compose.onNodeWithText(PARTIAL_NOTICE).assertIsDisplayed()
+    }
+
+    @Test
+    fun refreshesEveryTimeTheScreenIsEntered() {
+        var refreshes = 0
+        var shown by androidx.compose.runtime.mutableStateOf(true)
+        compose.setContent { if (shown) RefreshOnEnter { refreshes++ } }
+        compose.waitForIdle()
+        assertEquals(1, refreshes)
+
+        shown = false
+        compose.waitForIdle()
+        shown = true
+        compose.waitForIdle()
+
+        assertEquals(2, refreshes)
     }
 }

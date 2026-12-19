@@ -67,16 +67,16 @@ private fun IssueBody(issue: Issue) {
     val colors = IspTheme.colors
     val status = issueStatusUi(issue.status)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.fillMaxWidth().background(colors.card, IspShapes.card).padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(Modifier.fillMaxWidth().background(colors.card, IspShapes.card).padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text(issue.origin.orEmpty(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.weight(1f))
                 StatusBadge(status.label, status.tone)
             }
-            Text(issue.customerName.orEmpty().titleCase().ifBlank { "Sin cliente" }, Modifier.padding(top = 6.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            issue.placeName?.takeIf { it.isNotBlank() }?.let { Text(it, Modifier.padding(top = 2.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(issue.customerName.orEmpty().titleCase().ifBlank { "Sin cliente" }, Modifier.padding(top = 8.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            issue.placeName?.takeIf { it.isNotBlank() }?.let { Text(it, Modifier.padding(top = 4.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             issue.requestedAt?.let { Text("Pedido el ${it.dayText()} · ${clock12(it.hour, it.minute)}", Modifier.padding(top = 8.dp), fontSize = 13.sp) }
-            issue.deliveredAt?.let { Text("Entregado el ${it.dayText()} · ${clock12(it.hour, it.minute)}", Modifier.padding(top = 2.dp), fontSize = 13.sp) }
+            issue.deliveredAt?.let { Text("Entregado el ${it.dayText()} · ${clock12(it.hour, it.minute)}", Modifier.padding(top = 4.dp), fontSize = 13.sp) }
             if (issue.status == IssueStatus.REJECTED) {
                 Text(issue.rejectReason?.let { "Motivo: $it" } ?: "Secretaría rechazó este pedido.", Modifier.padding(top = 8.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
             }
@@ -100,9 +100,9 @@ private fun LineRow(line: IssueLine) {
         Text(line.articleName?.takeIf { it.isNotBlank() } ?: "Artículo", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         val ordered = "Pedido: ${formatQuantity(line.requestedQty, line.unit)}"
         val delivered = line.deliveredQty?.let { " · Entregado: ${formatQuantity(it, line.unit)}" }.orEmpty()
-        Text(ordered + delivered, Modifier.padding(top = 2.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(ordered + delivered, Modifier.padding(top = 4.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (line.tracking == Tracking.SERIAL && line.identifier != null) {
-            Text("Serie ${line.identifier}", Modifier.padding(top = 2.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text("Serie ${line.identifier}", Modifier.padding(top = 4.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }
     }
 }

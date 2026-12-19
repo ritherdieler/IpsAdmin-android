@@ -13,6 +13,7 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,8 @@ data class IssuesUiState(
     val error: String? = null,
     val moduleOff: Boolean = false,
     val groups: IssueGroups? = null,
+    /** Some issue details failed: their cards show the summary only. */
+    val partial: Boolean = false,
     val filter: IssuesFilter = IssuesFilter.TODAY,
 ) {
     val visible: List<IssueCard> get() = groups?.get(filter).orEmpty()
@@ -42,15 +45,16 @@ class IssuesViewModel(
     private val state = MutableStateFlow(IssuesUiState())
     val uiState: StateFlow<IssuesUiState> = state
 
-    fun load() {
-        if (state.value.groups == null && !state.value.loading) refresh()
-    }
+    private var running: Job? = null
 
+    /** Reloads; ignored while another load is running. Data already shown stays if the reload fails. */
     fun refresh() {
-        viewModelScope.launch(mainImmediate) {
+        if (running?.isActive == true) return
+        running = viewModelScope.launch(mainImmediate) {
             state.update { it.copy(loading = true, error = null, moduleOff = false) }
             try {
-                state.update { fetch(it) }
+                val next = fetch(state.value)
+                state.update { next }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -69,19 +73,21 @@ class IssuesViewModel(
         }
         val active = summaries.filter { it.status in ACTIVE_ISSUE_STATUSES }
         val details = mutableMapOf<Long, Issue>()
+        var failedDetails = 0
         val fetched = coroutineScope { active.map { async { inventory.getIssue(it.id) } }.map { it.await() } }
         for (result in fetched) {
             when (result) {
                 is InventoryResult.Success -> details[result.data.id] = result.data
                 InventoryResult.ModuleOff -> return current.copy(loading = false, moduleOff = true, groups = null)
-                is InventoryResult.Failure -> return current.copy(loading = false, error = result.message)
+                is InventoryResult.Failure -> failedDetails++
             }
         }
         val user = field.currentUser()
         val orders = field.technicianOrders(user?.id ?: return current.copy(loading = false, error = ORDERS_LOAD_ERROR))
             .filter { it.isMineAndOpen(user.id) }
         val today = LocalDate.ofInstant(now(), FICHA_ZONE)
-        return current.copy(loading = false, error = null, moduleOff = false, groups = IssuesModel.build(orders, summaries, details, today))
+        return current.copy(loading = false, error = null, moduleOff = false, partial = failedDetails > 0,
+            groups = IssuesModel.build(orders, summaries, details, today, incomplete = failedDetails > 0))
     }
 
     private fun InstallationOrderDto.isMineAndOpen(userId: Int?) =
