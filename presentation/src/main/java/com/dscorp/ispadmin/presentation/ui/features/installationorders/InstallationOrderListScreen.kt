@@ -37,6 +37,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
@@ -95,7 +96,9 @@ import java.time.format.DateTimeFormatter
 fun InstallationOrderListScreen(
     viewModel: InstallationOrderListViewModel,
     onCreateOrderClicked: () -> Unit,
-    onNavigateToRegisterSubscription: (InstallationOrder) -> Unit
+    onNavigateToRegisterSubscription: (InstallationOrder) -> Unit,
+    /** Null (default) hides «Pedir materiales»: the warehouse module is off. */
+    onRequestMaterials: ((InstallationOrder) -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -121,7 +124,8 @@ fun InstallationOrderListScreen(
             onCreateOrderClicked = onCreateOrderClicked,
             onOrderSelected = { order -> viewModel.onEvent(InstallationOrderListEvent.OrderSelected(order)) },
             onTransferOrderClicked = { order -> viewModel.onEvent(InstallationOrderListEvent.TransferOrderClicked(order)) },
-            onRegisterSubscription = { order -> viewModel.onEvent(InstallationOrderListEvent.RegisterSubscriptionClicked(order)) }
+            onRegisterSubscription = { order -> viewModel.onEvent(InstallationOrderListEvent.RegisterSubscriptionClicked(order)) },
+            onRequestMaterials = onRequestMaterials,
         )
 
         // Diálogos condicionales
@@ -172,7 +176,8 @@ fun InstallationOrderList(
     onCreateOrderClicked: () -> Unit,
     onOrderSelected: (InstallationOrder) -> Unit,
     onTransferOrderClicked: (InstallationOrder) -> Unit,
-    onRegisterSubscription: (InstallationOrder) -> Unit
+    onRegisterSubscription: (InstallationOrder) -> Unit,
+    onRequestMaterials: ((InstallationOrder) -> Unit)? = null,
 ) {
     var selectedStatus by remember { mutableStateOf<InstallationOrderStatus?>(null) }
     val pagingItems = uiState.installationOrders?.collectAsLazyPagingItems()
@@ -277,7 +282,8 @@ fun InstallationOrderList(
                                 uiState = uiState,
                                 onAsignTechinician = onOrderSelected,
                                 onTransferOrderClicked = onTransferOrderClicked,
-                                onRegisterSubscription = onRegisterSubscription
+                                onRegisterSubscription = onRegisterSubscription,
+                                onRequestMaterials = onRequestMaterials,
                             )
                         }
                     }
@@ -405,9 +411,11 @@ fun InstallationOrderItem(
     uiState: InstallationOrderListUiState,
     onAsignTechinician: (InstallationOrder) -> Unit,
     onTransferOrderClicked: (InstallationOrder) -> Unit,
-    onRegisterSubscription: (InstallationOrder) -> Unit
+    onRegisterSubscription: (InstallationOrder) -> Unit,
+    onRequestMaterials: ((InstallationOrder) -> Unit)? = null,
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val canRequestMaterials = onRequestMaterials != null && canRequestMaterials(uiState.currentUser, order)
 
     val showMenuOption = remember(uiState.currentUser, order) {
         uiState.currentUser?.type in listOf(
@@ -520,6 +528,22 @@ fun InstallationOrderItem(
                                         onClick = {
                                             showMenu = false
                                             onTransferOrderClicked(order)
+                                        }
+                                    )
+                                }
+
+                                if (canRequestMaterials) {
+                                    DropdownMenuItem(
+                                        text = { Text("Pedir materiales") },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Inventory2,
+                                                contentDescription = null
+                                            )
+                                        },
+                                        onClick = {
+                                            showMenu = false
+                                            onRequestMaterials?.invoke(order)
                                         }
                                     )
                                 }
@@ -978,3 +1002,8 @@ fun InstallationOrderListPreview() {
         )
     }
 }
+
+/** «Pedir materiales» is for open orders assigned to the logged-in technician. */
+internal fun canRequestMaterials(user: User?, order: InstallationOrder): Boolean =
+    user?.type == User.UserType.TECHNICIAN && user.id != null && order.technician?.id == user.id &&
+        (order.status == InstallationOrderStatus.SOLICITADO || order.status == InstallationOrderStatus.EN_CURSO)

@@ -38,6 +38,7 @@ import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.Dashboard
 import com.dscorp.ispadmin.data.repository.InventoryRepository
 import com.dscorp.ispadmin.presentation.designsystem.components.EmptyState
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssueDetailRoute
+import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.NewIssueRoute
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssuesRoute
 import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.Installation
 import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.Outlay
@@ -207,6 +208,7 @@ private fun NavGraphContent(
     currentUser: User?,
     startDestination: Any,
 ) {
+    val inventoryEnabled by koinInject<InventoryRepository>().isInventoryEnabled().collectAsStateWithLifecycle(initialValue = false)
     NavHost(
         navController = navController,
         startDestination = startDestination,
@@ -656,8 +658,23 @@ private fun NavGraphContent(
                 onBack = { navController.popBackStack() },
             )
         }
-        composable<FeatureRoutes.Inventory.NewIssue> {
-            EmptyState(Icons.Rounded.Inventory2, "Pedir equipos", "Esta pantalla llega en la próxima actualización.")
+        composable<FeatureRoutes.Inventory.NewIssue> { backStackEntry ->
+            NewIssueRoute(
+                orderId = backStackEntry.toRoute<FeatureRoutes.Inventory.NewIssue>().orderId,
+                onBack = { navController.popBackStack() },
+                onSent = {
+                    navController.navigate(FeatureRoutes.Inventory.Issues) {
+                        popUpTo<FeatureRoutes.Inventory.NewIssue> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onOpenIssue = { issueId ->
+                    navController.navigate(FeatureRoutes.Inventory.IssueDetail(issueId)) {
+                        popUpTo<FeatureRoutes.Inventory.NewIssue> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
         }
 
         // INSTALLATION MODULE
@@ -677,7 +694,11 @@ private fun NavGraphContent(
             val viewModel: InstallationOrderListViewModel = koinViewModel()
 
             InstallationOrderListScreen(
-                viewModel = viewModel, onCreateOrderClicked = {
+                viewModel = viewModel,
+                onRequestMaterials = if (inventoryEnabled) { order ->
+                    navController.navigate(FeatureRoutes.Inventory.NewIssue(order.id)) { launchSingleTop = true }
+                } else null,
+                onCreateOrderClicked = {
                     navController.navigate(Installation.Create) {
                         launchSingleTop = true
                     }

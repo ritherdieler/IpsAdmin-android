@@ -140,7 +140,7 @@ object MainNavigation {
                 route !is SupportTicket.Detail && route !is SupportTicket.Close && route !is SupportTicket.Create && route !is Subscription.Register && route !is Payment.FindPayer &&
                 route !is Payment.SearchPayers && route !is Payment.Receipt && route !is Subscription.ChangePlan && route !is Subscription.ChangeNap && route !is Subscription.UpdateLocation && route !is Subscription.DeferCut && route !is Subscription.EditHolder &&
                 route !is FeatureRoutes.Outlay.Register && route !is FeatureRoutes.Outlay.Detail &&
-                route !is FeatureRoutes.Inventory.Issues && route !is FeatureRoutes.Inventory.IssueDetail &&
+                route !is FeatureRoutes.Inventory.Issues && route !is FeatureRoutes.Inventory.IssueDetail && route !is FeatureRoutes.Inventory.NewIssue &&
                 !(type == UserType.SALES && route is Installation.List),
             bottomBar = if (isTopLevel && bar.size > 1) bar else emptyList(),
             selected = selected,

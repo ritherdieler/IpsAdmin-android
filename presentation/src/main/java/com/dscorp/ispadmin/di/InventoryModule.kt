@@ -6,6 +6,7 @@ import com.dscorp.ispadmin.data.repository.InventoryRepositoryImpl
 import com.dscorp.ispadmin.presentation.ui.features.main.PendingInventoryNavigation
 import com.dscorp.ispadmin.presentation.ui.features.home.RepositoryFieldGateway
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssueDetailViewModel
+import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.NewIssueViewModel
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssuesViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import org.koin.core.qualifier.named
@@ -19,4 +20,5 @@ val inventoryModule = module {
     single { PendingInventoryNavigation() }
     viewModel { IssuesViewModel(get(), RepositoryFieldGateway(get(), get(), get()), get<CoroutineDispatcher>(named("mainImmediate"))) { java.time.Instant.now() } }
     viewModel { (issueId: Long) -> IssueDetailViewModel(issueId, get(), get<CoroutineDispatcher>(named("mainImmediate"))) }
+    viewModel { (orderId: Int) -> NewIssueViewModel(orderId, get(), RepositoryFieldGateway(get(), get(), get()), get<CoroutineDispatcher>(named("mainImmediate"))) }
 }
