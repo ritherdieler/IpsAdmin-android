@@ -64,12 +64,14 @@ class RegisterSubscriptionIssueWarningTest {
     private lateinit var inventory: InventoryRepository
     private lateinit var enabled: MutableStateFlow<Boolean>
     private lateinit var photo: File
+    private lateinit var observability: com.dscorp.ispadmin.observability.ObservabilityClient
 
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         photo = File.createTempFile("facade_issue_warning", ".jpg")
         registerUseCase = mockk()
+        observability = mockk(relaxed = true)
         coEvery { registerUseCase(any(), any(), facadePhotoFile = any()) } returns
             Result.success(RegisterSubscriptionResult.Registered(Subscription(subscriptionId = 1, firstName = "A", lastName = "B")))
         enabled = MutableStateFlow(true)
@@ -124,7 +126,7 @@ class RegisterSubscriptionIssueWarningTest {
             installationOrderUseCase = orders,
             retryTr069ProvisioningUseCase = mockk<RetryTr069ProvisioningUseCase>(),
             pollRegistrationProgressUseCase = poll,
-            observabilityClient = mockk(relaxed = true),
+            observabilityClient = observability,
             mainImmediate = dispatcher,
             inventoryRepository = repository,
         )
@@ -145,8 +147,12 @@ class RegisterSubscriptionIssueWarningTest {
         return viewModel
     }
 
-    private fun submitCalls() = coVerify(exactly = 1) { registerUseCase(any(), any(), facadePhotoFile = any()) }
+    private fun submitCalls(expectedOrderId: Int? = orderId) =
+        coVerify(exactly = 1) { registerUseCase(any(), expectedOrderId, facadePhotoFile = photo) }
     private fun noSubmit() = coVerify(exactly = 0) { registerUseCase(any(), any(), facadePhotoFile = any()) }
+    private fun registerClicks() = coVerify(exactly = 1) {
+        observability.addBreadcrumb(any(), "subscription.register_click", any())
+    }
 
     @Test
     fun warnsWhenNoIssue() = runTest(dispatcher) {
@@ -278,7 +284,7 @@ class RegisterSubscriptionIssueWarningTest {
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.showNoIssueWarning)
-        submitCalls()
+        submitCalls(expectedOrderId = null)
         coVerify(exactly = 0) { inventory.getIssues(any(), any()) }
     }
 
@@ -291,5 +297,52 @@ class RegisterSubscriptionIssueWarningTest {
 
         assertEquals(false, viewModel.uiState.value.showNoIssueWarning)
         submitCalls()
+        registerClicks()
+    }
+
+    @Test
+    fun overlayShowsWhileLookingUpAndDropsWhenWarning() = runTest(dispatcher) {
+        val gate = CompletableDeferred<InventoryResult<List<IssueSummary>>>()
+        coEvery { inventory.getIssues(any(), orderId) } coAnswers { gate.await() }
+        val viewModel = readyViewModel()
+
+        viewModel.saveSubscription(photo)
+        dispatcher.scheduler.runCurrent()
+        assertTrue(viewModel.uiState.value.isRegistering)
+
+        gate.complete(InventoryResult.Success(emptyList()))
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isRegistering)
+        assertTrue(viewModel.uiState.value.showNoIssueWarning)
+    }
+
+    @Test
+    fun doubleTapDuringLookupLooksUpAndSubmitsOnce() = runTest(dispatcher) {
+        val gate = CompletableDeferred<InventoryResult<List<IssueSummary>>>()
+        coEvery { inventory.getIssues(any(), orderId) } coAnswers { gate.await() }
+        val viewModel = readyViewModel()
+
+        viewModel.saveSubscription(photo)
+        dispatcher.scheduler.runCurrent()
+        viewModel.saveSubscription(photo)
+        gate.complete(InventoryResult.Success(listOf(summary(IssueStatus.DELIVERED))))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { inventory.getIssues(any(), orderId) }
+        submitCalls()
+    }
+
+    @Test
+    fun doubleCloseAnywaySubmitsOnce() = runTest(dispatcher) {
+        val viewModel = readyViewModel()
+        viewModel.saveSubscription(photo)
+        advanceUntilIdle()
+
+        viewModel.onIntent(RegisterSubscriptionIntent.ConfirmCloseWithoutIssue)
+        viewModel.onIntent(RegisterSubscriptionIntent.ConfirmCloseWithoutIssue)
+        advanceUntilIdle()
+
+        submitCalls()
+        registerClicks()
     }
 }

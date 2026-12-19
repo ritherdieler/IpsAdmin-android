@@ -146,7 +146,7 @@ class RegisterSubscriptionComposeViewModel(
         const val OBS_WORKFLOW_NAME = "registro_suscripcion"
         const val OBS_WORKFLOW_CATEGORY = "registration"
         const val ACQUISITION_DETAIL_MAX = 120
-        const val ISSUE_LOOKUP_TIMEOUT_MS = 3_000L
+        const val ISSUE_LOOKUP_TIMEOUT_MS = 1_500L
     }
 
     private val _uiState = MutableStateFlow(
@@ -220,7 +220,9 @@ class RegisterSubscriptionComposeViewModel(
     private var refreshOnuJob: Job? = null
     private var registerSubscriptionJob: Job? = null
     private var issueCheckJob: Job? = null
-    private var pendingIssueWarningPhoto: File? = null
+    private var pendingIssueWarning: PendingSubmission? = null
+
+    private class PendingSubmission(val subscription: Subscription, val orderId: Int?, val facadePhotoFile: File?)
     private var acsWatchJob: Job? = null
     private var retryTr069Job: Job? = null
     private var photoUploadJob: Job? = null
@@ -547,7 +549,7 @@ class RegisterSubscriptionComposeViewModel(
             is RegisterSubscriptionIntent.RegisterClick -> saveSubscription(intent.facadePhotoFile)
             RegisterSubscriptionIntent.ConfirmCloseWithoutIssue -> confirmCloseWithoutIssue()
             RegisterSubscriptionIntent.DismissCloseWithoutIssue -> {
-                pendingIssueWarningPhoto = null
+                pendingIssueWarning = null
                 _uiState.update { it.copy(showNoIssueWarning = false) }
             }
             is RegisterSubscriptionIntent.RetryTr069 -> retryTr069Provisioning(intent.subscription)
@@ -2047,10 +2049,11 @@ private suspend fun fetchNearbyNapBoxes(
 }
 
 private fun confirmCloseWithoutIssue() {
-    val photo = pendingIssueWarningPhoto
-    pendingIssueWarningPhoto = null
+    val pending = pendingIssueWarning ?: return
+    pendingIssueWarning = null
     _uiState.update { it.copy(showNoIssueWarning = false) }
-    saveSubscription(photo, skipIssueCheck = true)
+    if (registerSubscriptionJob?.isActive == true) return
+    submitRegistration(pending.subscription, pending.orderId, pending.facadePhotoFile)
 }
 
 /** True only when the warehouse is on and the lookup clearly says the order has no live issue; any doubt means no warning. */
@@ -2073,7 +2076,7 @@ private suspend fun orderHasNoIssue(orderId: Int): Boolean {
     }
 }
 
-fun saveSubscription(facadePhotoFile: File? = null, skipIssueCheck: Boolean = false) {
+fun saveSubscription(facadePhotoFile: File? = null) {
     if (uiState.value.acsPending) {
         _uiState.update { it.copy(submitBlockedReason = ACS_PENDING_SUBMIT_MESSAGE) }
         uiState.value.preauthorizationOperation?.let(::ensureAcsWatch)
@@ -2154,19 +2157,28 @@ fun saveSubscription(facadePhotoFile: File? = null, skipIssueCheck: Boolean = fa
 
     val orderIdSnapshot = uiState.value.orderId
 
-    if (!skipIssueCheck && orderIdSnapshot != null && inventoryRepository != null) {
+    if (orderIdSnapshot != null && inventoryRepository != null) {
         if (issueCheckJob?.isActive == true) return
         issueCheckJob = viewModelScope.launch(mainImmediate) {
-            if (orderHasNoIssue(orderIdSnapshot)) {
-                pendingIssueWarningPhoto = facadePhotoFile
-                _uiState.update { it.copy(showNoIssueWarning = true) }
+            _uiState.update {
+                it.copy(isRegistering = true, registrationProgressMessage = "Verificando la orden…")
+            }
+            val warn = orderHasNoIssue(orderIdSnapshot)
+            val abandoned = uiState.value.registrationCancelled || uiState.value.cancellationInProgress
+            if (warn || abandoned) {
+                _uiState.update { it.copy(isRegistering = false, showNoIssueWarning = warn && !abandoned) }
+                if (warn && !abandoned) pendingIssueWarning = PendingSubmission(subscription, orderIdSnapshot, facadePhotoFile)
             } else {
-                saveSubscription(facadePhotoFile, skipIssueCheck = true)
+                submitRegistration(subscription, orderIdSnapshot, facadePhotoFile)
             }
         }
         return
     }
 
+    submitRegistration(subscription, orderIdSnapshot, facadePhotoFile)
+}
+
+private fun submitRegistration(subscription: Subscription, orderIdSnapshot: Int?, facadePhotoFile: File?) {
     registerSubscriptionJob = viewModelScope.launch(mainImmediate) {
         try {
             _uiState.update {
