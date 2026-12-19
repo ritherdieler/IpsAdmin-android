@@ -137,6 +137,21 @@ class InventoryRepositoryImplTest {
     }
 
     @Test
+    fun capabilitiesResolvedOnlyAfterAnAnsweredRead() = runTest {
+        assertFalse(repository.capabilitiesResolved().first())
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+        repository.refreshCapabilities()
+        assertFalse(repository.capabilitiesResolved().first())
+        server.enqueue(json(500, "{}"))
+        repository.refreshCapabilities()
+        assertFalse(repository.capabilitiesResolved().first())
+        server.enqueue(json(200, """{"inventory":{"enabled":false}}"""))
+        repository.refreshCapabilities()
+        assertTrue(repository.capabilitiesResolved().first())
+        assertFalse(firstEnabled())
+    }
+
+    @Test
     fun capabilityFalseWhenMissing() = runTest {
         server.enqueue(json(200, """{"netdiag":{"enabled":true}}"""))
 

@@ -17,6 +17,9 @@ interface InventoryRepository {
     /** Cached in memory. False until [refreshCapabilities] says otherwise; keeps the last value when a refresh has no network, false on any other failure. */
     fun isInventoryEnabled(): Flow<Boolean>
 
+    /** True once a capabilities read answered (on or off); a failed read (no network, server error) leaves it as it was. Additive: does not change [isInventoryEnabled]. */
+    fun capabilitiesResolved(): Flow<Boolean>
+
     /** Reads GET /api/platform/capabilities; call it when the app opens and when a session starts. */
     suspend fun refreshCapabilities()
 

@@ -25,12 +25,16 @@ private const val MODULE_DISABLED_CODE = "MODULE_DISABLED"
 
 class InventoryRepositoryImpl(private val api: InventoryApiService) : InventoryRepository {
     private val enabled = MutableStateFlow(false)
+    private val resolved = MutableStateFlow(false)
 
     override fun isInventoryEnabled(): Flow<Boolean> = enabled.asStateFlow()
+
+    override fun capabilitiesResolved(): Flow<Boolean> = resolved.asStateFlow()
 
     override suspend fun refreshCapabilities() {
         try {
             enabled.value = api.getCapabilities().inventory?.enabled == true
+            resolved.value = true
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: IOException) {

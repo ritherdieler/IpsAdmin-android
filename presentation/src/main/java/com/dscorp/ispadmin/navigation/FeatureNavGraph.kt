@@ -42,6 +42,7 @@ import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.FieldPicku
 import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.PickupListRoute
 import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.PickupNoteRoute
 import com.dscorp.ispadmin.presentation.ui.features.main.PendingInventoryNavigation
+import com.dscorp.ispadmin.presentation.ui.features.main.routeInventoryTap
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssueDetailRoute
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssueReportRoute
 import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.NewIssueRoute
@@ -218,17 +219,12 @@ private fun NavGraphContent(
     val pendingInventory: PendingInventoryNavigation = koinInject()
     val tapTarget by pendingInventory.target.collectAsStateWithLifecycle()
     // A warehouse notification tap opens its list once the module is known to be on; with it off the tap just opens the app.
-    LaunchedEffect(tapTarget, inventoryEnabled) {
-        val target = tapTarget ?: return@LaunchedEffect
-        if (!inventoryEnabled) {
-            // Capabilities may still be loading: give them a few seconds, then drop a tap that can never be served.
-            kotlinx.coroutines.delay(TAP_WAIT_MS)
-            pendingInventory.consume()
-            return@LaunchedEffect
-        }
-        pendingInventory.consume()
-        if (target.action == ACTION_OPEN_PICKUPS) {
-            navController.navigate(FeatureRoutes.Inventory.Pickups(target.scope?.name)) { launchSingleTop = true }
+    val inventory: InventoryRepository = koinInject()
+    LaunchedEffect(tapTarget) {
+        routeInventoryTap(pendingInventory, inventory.isInventoryEnabled(), inventory.capabilitiesResolved()) { target ->
+            if (target.action == ACTION_OPEN_PICKUPS) {
+                navController.navigate(FeatureRoutes.Inventory.Pickups(target.scope?.name)) { launchSingleTop = true }
+            }
         }
     }
     NavHost(
@@ -987,5 +983,3 @@ private fun NavHostController.returnToFicha(message: String) {
 }
 
 private val LIMA: java.time.ZoneId = java.time.ZoneId.of("America/Lima")
-
-private const val TAP_WAIT_MS = 5_000L

@@ -3,9 +3,12 @@ package com.dscorp.ispadmin.presentation.ui.features.main
 import android.content.Context
 import android.content.Intent
 import com.dscorp.ispadmin.domain.model.inventory.ReminderScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 
 /** Where a warehouse notification asked the app to go; [scope] is null for the grouped notice. */
 data class InventoryTarget(val action: String, val scope: ReminderScope?)
@@ -59,4 +62,27 @@ class PendingInventoryNavigation {
                 target.scope?.let { putExtra(EXTRA_SCOPE, it.name) }
             }
     }
+}
+
+enum class InventoryTapDecision { WAIT, NAVIGATE, DROP }
+
+/** A tap waits while capabilities are unresolved; it navigates when the module is on and is dropped only when it is resolved off. */
+fun decideInventoryTap(enabled: Boolean, resolved: Boolean): InventoryTapDecision = when {
+    enabled -> InventoryTapDecision.NAVIGATE
+    resolved -> InventoryTapDecision.DROP
+    else -> InventoryTapDecision.WAIT
+}
+
+/** Serves the pending tap once capabilities say what to do; with a slow or failing network it simply keeps waiting (the next refresh unblocks it). */
+suspend fun routeInventoryTap(
+    pending: PendingInventoryNavigation,
+    enabled: Flow<Boolean>,
+    resolved: Flow<Boolean>,
+    navigate: (InventoryTarget) -> Unit,
+) {
+    val target = pending.target.value ?: return
+    val decision = combine(enabled, resolved, ::decideInventoryTap).first { it != InventoryTapDecision.WAIT }
+    if (pending.target.value != target) return
+    pending.consume()
+    if (decision == InventoryTapDecision.NAVIGATE) navigate(target)
 }
