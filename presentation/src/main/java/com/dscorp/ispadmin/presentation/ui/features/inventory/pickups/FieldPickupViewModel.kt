@@ -150,8 +150,9 @@ class FieldPickupViewModel(
 
     private suspend fun loadWithYou(technicianId: Int?) {
         val rows = (inventory.getPickups() as? InventoryResult.Success)?.data?.items ?: return
-        // Only the signed-in user's own reported units are «Contigo»; a ticket without technician (or someone else's) lists nothing.
-        val mine = if (technicianId == null || technicianId != userId) emptyList() else rows.filter { it.fieldReportedAt != null && it.technicianId == userId }
+        // Only the signed-in user's own collected units are «Contigo» (a note-only report collected nothing);
+        // a ticket without technician (or someone else's) lists nothing.
+        val mine = if (technicianId == null || technicianId != userId) emptyList() else rows.filter { it.fieldReportHasUnits && it.technicianId == userId }
         state.update { it.copy(withYou = mine) }
     }
 }

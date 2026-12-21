@@ -57,4 +57,11 @@ class PickupFieldReportTest {
         assertNull(fieldNote(ticket(), today))
         assertNull(fieldNote(ticket().copy(fieldReport = report(items = collected, note = "  ")), today))
     }
+
+    @Test
+    fun aGroupWithANoteOnlyReportIsNotRegistered() {
+        assertFalse(groupPickups(listOf(row(1, 10, 5, noteOnly = true))).single().reported)
+        assertTrue(groupPickups(listOf(row(1, 10, 5, reported = true))).single().reported)
+        assertFalse(groupPickups(listOf(row(1, 10, 5, reported = true), row(2, 10, 5, noteOnly = true))).single().reported)
+    }
 }

@@ -171,4 +171,18 @@ class FieldPickupViewModelTest {
         advanceUntilIdle()
         assertEquals(emptyList<PickupRow>(), unassigned.uiState.value.withYou)
     }
+
+    @Test
+    fun aNoteOnlyReportIsNotWithYou() = runTest(dispatcher) {
+        val rows = listOf(row(1, 10, 5, technicianId = 7, reported = true), row(2, 20, 5, technicianId = 7, noteOnly = true))
+        coEvery { inventory.fieldReport(3415, any()) } returns InventoryResult.Success(ticket())
+
+        val viewModel = loaded(ticket(technicianId = 7))
+        coEvery { inventory.getPickups() } returns InventoryResult.Success(PickupList(2, 0, rows))
+        viewModel.answer(1, "VSOL0031B9C4")
+        viewModel.send()
+        advanceUntilIdle()
+
+        assertEquals(listOf(1L), viewModel.uiState.value.withYou?.map { it.itemId })
+    }
 }

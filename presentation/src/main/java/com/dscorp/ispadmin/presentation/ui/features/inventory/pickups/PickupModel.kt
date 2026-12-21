@@ -90,7 +90,7 @@ fun groupPickups(rows: List<PickupRow>): List<PickupGroup> =
             articles = group.mapNotNull { it.article?.takeIf { name -> name.isNotBlank() } },
             days = group.mapNotNull { it.days }.maxOrNull(),
             overdue = group.any { it.overdue },
-            reported = group.all { it.fieldReportedAt != null },
+            reported = group.all { it.fieldReportHasUnits },
         )
     }.sortedWith(compareByDescending<PickupGroup> { it.days ?: -1 }.thenBy { it.customer.orEmpty() })
 

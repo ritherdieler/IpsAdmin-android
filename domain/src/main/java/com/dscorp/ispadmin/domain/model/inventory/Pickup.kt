@@ -22,6 +22,8 @@ data class PickupRow(
     val technicianId: Int?,
     val technicianName: String?,
     val fieldReportedAt: LocalDateTime?,
+    /** True only when the field report lists collected units; a note-only report («No se pudo recoger») is false. */
+    val fieldReportHasUnits: Boolean = false,
 )
 
 data class PickupList(val total: Int, val overdue: Int, val items: List<PickupRow>)

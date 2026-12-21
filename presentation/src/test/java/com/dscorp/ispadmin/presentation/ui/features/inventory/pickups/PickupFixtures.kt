@@ -12,8 +12,13 @@ internal fun ticket(units: List<PickupUnit> = listOf(unit(1, "VSOL0031B9C4")), t
     closedAt = null, outcome = outcome, units = units, fieldReport = null,
 )
 
-internal fun row(item: Long, ticketId: Int?, days: Int?, technicianId: Int? = 7, customer: String = "Cliente $item", reported: Boolean = false) = PickupRow(
+/** [reported]: the technician registered the units; [noteOnly]: he only left a note («No se pudo recoger»). */
+internal fun row(
+    item: Long, ticketId: Int?, days: Int?, technicianId: Int? = 7, customer: String = "Cliente $item", reported: Boolean = false,
+    noteOnly: Boolean = false,
+) = PickupRow(
     itemId = item, article = "ONU VSOL V2804", identifier = "S$item", subscriptionId = 1, customer = customer, phone = null, address = null,
     placeId = null, place = "Centro", cancelledAt = null, days = days, bucket = null, overdue = (days ?: 0) > 30, ticketId = ticketId,
-    technicianId = technicianId, technicianName = null, fieldReportedAt = if (reported) java.time.LocalDateTime.of(2026, 12, 18, 11, 20) else null,
+    technicianId = technicianId, technicianName = null, fieldReportedAt = if (reported || noteOnly) java.time.LocalDateTime.of(2026, 12, 18, 11, 20) else null,
+    fieldReportHasUnits = reported,
 )

@@ -139,6 +139,7 @@ private fun PickupRowDto.toDomain() = PickupRow(
     technicianId = technicianId,
     technicianName = technicianName,
     fieldReportedAt = fieldReportedAt,
+    fieldReportHasUnits = fieldReportHasUnits ?: false,
 )
 
 internal fun PickupTicketDto.toDomain() = PickupTicket(

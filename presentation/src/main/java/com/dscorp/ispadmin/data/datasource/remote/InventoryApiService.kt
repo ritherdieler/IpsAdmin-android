@@ -176,6 +176,7 @@ data class PickupRowDto(
     val technicianId: Int? = null,
     val technicianName: String? = null,
     val fieldReportedAt: LocalDateTime? = null,
+    val fieldReportHasUnits: Boolean? = null,
 )
 
 data class PickupUnitDto(
