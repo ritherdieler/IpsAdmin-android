@@ -136,7 +136,7 @@ private fun Form(state: FieldPickupUiState, actions: FieldPickupActions) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (state.closed) InlineNote(FIELD_CLOSED, BadgeTone.Warning)
-            else if (ticket.fieldReport != null) InlineNote(FIELD_RESEND, BadgeTone.Info)
+            else if (ticket.hasCollectedUnits()) InlineNote(FIELD_RESEND, BadgeTone.Info)
             state.entries.forEach { UnitCard(it, locked || state.closed, actions) }
         }
         Footer(state, actions)

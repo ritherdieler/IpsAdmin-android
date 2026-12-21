@@ -2,8 +2,10 @@ package com.dscorp.ispadmin.presentation.ui.features.inventory.pickups
 
 import com.dscorp.ispadmin.domain.model.User.UserType
 import com.dscorp.ispadmin.domain.model.inventory.PickupRow
+import com.dscorp.ispadmin.domain.model.inventory.PickupTicket
 import com.dscorp.ispadmin.domain.model.inventory.PickupUnit
 import com.dscorp.ispadmin.domain.model.inventory.ReminderScope
+import com.dscorp.ispadmin.presentation.util.clock12
 import java.text.Normalizer
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -96,4 +98,26 @@ fun groupPickups(rows: List<PickupRow>): List<PickupGroup> =
 fun pickupRowsFor(mode: PickupListMode, role: UserType?, userId: Int?, rows: List<PickupRow>): List<PickupRow> = when (mode) {
     PickupListMode.UNASSIGNED -> rows.filter { it.technicianId == null }
     PickupListMode.MINE -> if (role == UserType.TECHNICIAN) rows else rows.filter { it.technicianId != null && it.technicianId == userId }
+}
+
+const val PICKUP_REGISTER_AGAIN = "Registrar de nuevo"
+const val FIELD_NOTE_TITLE = "Nota del técnico"
+
+/** A pickup counts as registered only when the technician reported at least one unit; a note alone («No se pudo recoger») does not. */
+fun PickupTicket.hasCollectedUnits(): Boolean = fieldReport?.items?.isNotEmpty() == true
+
+fun registerLabel(ticket: PickupTicket): String = if (ticket.hasCollectedUnits()) PICKUP_REGISTER_AGAIN else PICKUP_REGISTER
+
+/** The technician's saved note, as the ticket block shows it. */
+data class FieldNote(val title: String, val whenText: String?, val text: String)
+
+/** «No se pudo recoger · Hoy 1:30 a. m. · Luis» plus the note; «Nota del técnico» when units were also collected; null without a note. */
+fun fieldNote(ticket: PickupTicket, today: LocalDate): FieldNote? {
+    val report = ticket.fieldReport ?: return null
+    val text = report.note?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val whenText = listOfNotNull(
+        report.reportedAt?.let { "${dayLabel(it, today)} ${clock12(it.hour, it.minute)}" },
+        report.reportedByName?.takeIf { it.isNotBlank() },
+    ).joinToString(" · ").ifEmpty { null }
+    return FieldNote(if (report.items.isEmpty()) PICKUP_NOT_COLLECTED else FIELD_NOTE_TITLE, whenText, text)
 }

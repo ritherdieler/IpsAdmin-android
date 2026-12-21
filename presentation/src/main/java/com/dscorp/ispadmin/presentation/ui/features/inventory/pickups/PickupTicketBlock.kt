@@ -32,11 +32,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dscorp.ispadmin.domain.model.inventory.PickupTicket
 import com.dscorp.ispadmin.presentation.designsystem.components.BadgeTone
+import com.dscorp.ispadmin.presentation.designsystem.components.InlineNote
 import com.dscorp.ispadmin.presentation.designsystem.components.StatusBadge
 import com.dscorp.ispadmin.presentation.theme.IspShapes
 import com.dscorp.ispadmin.presentation.theme.IspSpacing
@@ -57,6 +61,7 @@ object PickupTicketBlockTestTags {
     const val REGISTER = "pickup_register"
     const val RETRY = "pickup_block_retry"
     const val NOT_COLLECTED = "pickup_not_collected"
+    const val FIELD_NOTE = "pickup_field_note"
 }
 
 /** Equipment-to-collect block of a pickup ticket (a-rec-01); the ticket screen decides when it applies (see [isPickupTicket]). */
@@ -148,6 +153,17 @@ private fun Ready(ticket: PickupTicket, today: LocalDate, onRegister: () -> Unit
                 }
             }
         }
+        fieldNote(ticket, today)?.let { note ->
+            InlineNote(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(note.title) }
+                    note.whenText?.let { append(" · $it") }
+                    append("\n${note.text}")
+                },
+                BadgeTone.Warning,
+                Modifier.fillMaxWidth().testTag(PickupTicketBlockTestTags.FIELD_NOTE),
+            )
+        }
         val created = ticket.createdAt?.toLocalDate()?.let(::fullDate)
         Text(
             listOfNotNull("Ticket T-${ticket.ticketId}", created?.let { "creado automáticamente tras la baja del $it" }).joinToString(" · ") + ". $PICKUP_TICKET_FOOTER",
@@ -156,7 +172,7 @@ private fun Ready(ticket: PickupTicket, today: LocalDate, onRegister: () -> Unit
         )
         if (!closed) {
             Button(onClick = onRegister, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(PickupTicketBlockTestTags.REGISTER)) {
-                Text(if (ticket.fieldReport != null) "Registrar de nuevo" else PICKUP_REGISTER, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(registerLabel(ticket), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             }
             OutlinedButton(onClick = onNotCollected, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(PickupTicketBlockTestTags.NOT_COLLECTED)) {
                 Text(PICKUP_NOT_COLLECTED, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
