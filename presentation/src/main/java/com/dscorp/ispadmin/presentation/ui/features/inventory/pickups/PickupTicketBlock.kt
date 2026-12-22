@@ -116,13 +116,11 @@ fun PickupTicketBlock(
 private fun Ready(ticket: PickupTicket, today: LocalDate, onRegister: () -> Unit, onNotCollected: () -> Unit, onCall: (String) -> Unit, onWhatsApp: (String) -> Unit, onDirections: (String) -> Unit) {
     val closed = ticket.outcome != null || ticket.closedAt != null
     val reportedIdentifiers = ticket.fieldReport?.items?.map { normalizeIdentifier(it.identifier) }.orEmpty()
-    val days = daysSince(ticket.createdAt?.toLocalDate(), today)
     val address = listOfNotNull(ticket.address?.takeIf { it.isNotBlank() }, ticket.place?.takeIf { it.isNotBlank() && ticket.address?.contains(it, ignoreCase = true) != true }).joinToString(", ")
     Column(Modifier.fillMaxWidth().testTag(PickupTicketBlockTestTags.BLOCK), verticalArrangement = Arrangement.spacedBy(IspSpacing.md)) {
         Column(Modifier.fillMaxWidth().background(IspTheme.colors.card, IspShapes.card).padding(IspSpacing.lg), verticalArrangement = Arrangement.spacedBy(IspSpacing.sm)) {
             Text(ticket.customer.orEmpty().ifBlank { "Sin cliente" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            val sub = listOfNotNull(ticket.subscriptionId?.let { "#$it" }, days?.let(::sinceBajaLabel)).joinToString(" · ")
-            if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            pickupSubtitle(ticket, today)?.let { sub -> Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Row(horizontalArrangement = Arrangement.spacedBy(IspSpacing.sm)) {
                 val phone = ticket.phone?.takeIf { it.isNotBlank() }
                 if (phone != null) {
@@ -164,9 +162,8 @@ private fun Ready(ticket: PickupTicket, today: LocalDate, onRegister: () -> Unit
                 Modifier.fillMaxWidth().testTag(PickupTicketBlockTestTags.FIELD_NOTE),
             )
         }
-        val created = ticket.createdAt?.toLocalDate()?.let(::fullDate)
         Text(
-            listOfNotNull("Ticket T-${ticket.ticketId}", created?.let { "creado automáticamente tras la baja del $it" }).joinToString(" · ") + ". $PICKUP_TICKET_FOOTER",
+            pickupFooter(ticket),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

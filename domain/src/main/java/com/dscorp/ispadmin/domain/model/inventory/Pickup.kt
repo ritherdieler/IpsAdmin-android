@@ -60,6 +60,10 @@ data class PickupTicket(
     val outcome: String?,
     val units: List<PickupUnit>,
     val fieldReport: FieldReport?,
+    /** When the service was cancelled; null from a Core that does not send it yet. */
+    val cancelledAt: LocalDateTime? = null,
+    /** True when the Core had no cancellation date and [cancelledAt] is the ticket's creation. */
+    val cancelledAtFromTicket: Boolean = false,
 )
 
 /** What the technician found on site: units collected (any text identifier) and/or a note. */

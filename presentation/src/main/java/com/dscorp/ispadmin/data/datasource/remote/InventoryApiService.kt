@@ -211,6 +211,8 @@ data class PickupTicketDto(
     val outcome: String? = null,
     val units: List<PickupUnitDto>? = null,
     val fieldReport: FieldReportDto? = null,
+    val cancelledAt: LocalDateTime? = null,
+    val cancelledAtFromTicket: Boolean = false,
 )
 
 data class FieldReportRequestDto(val items: List<RetiredReportDto>, val note: String? = null)

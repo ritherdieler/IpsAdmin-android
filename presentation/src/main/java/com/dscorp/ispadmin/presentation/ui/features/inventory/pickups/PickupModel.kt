@@ -34,6 +34,19 @@ fun sinceBajaLabel(days: Int): String = when (days) {
     else -> "dada de baja hace $days días"
 }
 
+/** The day the service was cancelled; the ticket's creation when the Core has no cancellation date (or predates the field). */
+fun bajaDate(ticket: PickupTicket): LocalDate? = (ticket.cancelledAt ?: ticket.createdAt)?.toLocalDate()
+
+/** «#1544 · dada de baja hace 10 días»; null with neither. */
+fun pickupSubtitle(ticket: PickupTicket, today: LocalDate): String? =
+    listOfNotNull(ticket.subscriptionId?.let { "#$it" }, daysSince(bajaDate(ticket), today)?.let(::sinceBajaLabel))
+        .joinToString(" · ").ifEmpty { null }
+
+/** «Ticket T-3415 · creado automáticamente tras la baja del 11 dic 2026. Este ticket no envía encuesta…» */
+fun pickupFooter(ticket: PickupTicket): String =
+    listOfNotNull("Ticket T-${ticket.ticketId}", bajaDate(ticket)?.let { "creado automáticamente tras la baja del ${fullDate(it)}" })
+        .joinToString(" · ") + ". $PICKUP_TICKET_FOOTER"
+
 /** «17 nov 2026» */
 fun fullDate(date: LocalDate): String = "${date.dayOfMonth} ${MONTHS[date.monthValue - 1]} ${date.year}"
 

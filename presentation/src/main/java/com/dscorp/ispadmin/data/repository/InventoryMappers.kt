@@ -157,6 +157,8 @@ internal fun PickupTicketDto.toDomain() = PickupTicket(
     outcome = outcome,
     units = units.orEmpty().map { it.toDomain() },
     fieldReport = fieldReport?.toDomain(),
+    cancelledAt = cancelledAt,
+    cancelledAtFromTicket = cancelledAtFromTicket,
 )
 
 private fun PickupUnitDto.toDomain() = PickupUnit(
