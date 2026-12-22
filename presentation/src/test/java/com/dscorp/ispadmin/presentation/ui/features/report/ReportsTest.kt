@@ -44,7 +44,7 @@ class ReportsTest {
         val items = reportItems(TODAY)
 
         assertEquals(7, items.size)
-        assertEquals(ReportItem(DownloadDocumentType.DEBTORS_CUT_OFF_CANDIDATES, "Candidatos a corte", "Recibos impagos antes del día 15"), items[0])
+        assertEquals(ReportItem(DownloadDocumentType.DEBTORS_CUT_OFF_CANDIDATES, "Candidatos a corte", "Recibos vencidos (vencen el día 14)"), items[0])
         assertEquals("Recibos de setiembre aún sin pagar", items.first { it.type == DownloadDocumentType.DEBTORS_FROM_PAST_MONTH }.subtitle)
         assertEquals("Bajas de octubre 2026", items.first { it.type == DownloadDocumentType.CANCELLED_SUBSCRIPTIONS_FROM_CURRENT_MONTH }.subtitle)
         assertEquals("Bajas de diciembre 2026", reportItems(LocalDate.of(2027, 1, 5)).first { it.type == DownloadDocumentType.CANCELLED_SUBSCRIPTIONS_FROM_PAST_MONTH }.subtitle)

@@ -20,7 +20,7 @@ data class ReportItem(val type: DownloadDocumentType, val title: String, val sub
 fun reportItems(today: LocalDate): List<ReportItem> {
     val last = today.minusMonths(1)
     return listOf(
-        ReportItem(DownloadDocumentType.DEBTORS_CUT_OFF_CANDIDATES, "Candidatos a corte", "Recibos impagos antes del día 15"),
+        ReportItem(DownloadDocumentType.DEBTORS_CUT_OFF_CANDIDATES, "Candidatos a corte", "Recibos vencidos (vencen el día 14)"),
         ReportItem(DownloadDocumentType.CUT_OFF, "Cortados", "Abonados en la lista de deudores"),
         ReportItem(DownloadDocumentType.DEBTORS_FROM_PAST_MONTH, "Por cobrar del mes anterior", "Recibos de ${MONTHS[last.monthValue - 1]} aún sin pagar"),
         ReportItem(DownloadDocumentType.DEBTORS_WITH_ACTIVE_SERVICE, "Deudores con servicio activo", "Activas y con recibos pendientes"),
