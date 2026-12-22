@@ -32,7 +32,9 @@ import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.ConfirmationNumber
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Handyman
+import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Map
@@ -145,10 +147,12 @@ private fun MoreRow(entry: MoreEntry, onClick: () -> Unit) {
 }
 
 private fun MoreItem.icon(): ImageVector = when (this) {
+    MoreItem.SUBSCRIPTIONS -> Icons.Rounded.Group
     MoreItem.REGISTER_SUBSCRIPTION -> Icons.AutoMirrored.Rounded.NoteAdd
     MoreItem.CREATE_TICKET -> Icons.Rounded.AddCircleOutline
     MoreItem.SUPPORT_TICKETS -> Icons.Rounded.ConfirmationNumber
     MoreItem.INSTALLATION_ORDERS -> Icons.Rounded.Handyman
+    MoreItem.PICKUPS -> Icons.Rounded.Inventory2
     MoreItem.PENDING_SUBSCRIPTIONS -> Icons.Rounded.CloudSync
     MoreItem.OUTLAYS -> Icons.Rounded.ReceiptLong
     MoreItem.REGISTER_OUTLAY -> Icons.AutoMirrored.Rounded.TrendingDown

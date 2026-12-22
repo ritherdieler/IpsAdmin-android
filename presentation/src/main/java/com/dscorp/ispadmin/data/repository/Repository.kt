@@ -821,7 +821,7 @@ class Repository : IRepository, KoinComponent {
     ): AssistanceTicketResponse {
         val imagePart = createImagePart(file)
         return restApiServices.closeAttendedTicket(id, userId, imagePart)
-            .successOrThrow()
+            .successOrCoreConflict()
     }
 
 
@@ -839,7 +839,7 @@ class Repository : IRepository, KoinComponent {
         newStatus: AssistanceTicketStatus,
         userId: Int
     ): AssistanceTicketResponse {
-        return restApiServices.closeUnattendedSupportTicket(id, userId, newStatus).successOrThrow()
+        return restApiServices.closeUnattendedSupportTicket(id, userId, newStatus).successOrCoreConflict()
     }
 
     override suspend fun createTicket(value: AssistanceTicketRequest): AssistanceTicketResponse {

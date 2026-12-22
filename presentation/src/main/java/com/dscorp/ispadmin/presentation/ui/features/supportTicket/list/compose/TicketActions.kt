@@ -4,6 +4,7 @@ import com.dscorp.ispadmin.data.response.AssistanceTicketResponse
 import com.dscorp.ispadmin.data.response.AssistanceTicketStatus
 import com.dscorp.ispadmin.domain.model.User
 import com.dscorp.ispadmin.domain.model.User.UserType
+import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.isPickupTicket
 import com.dscorp.ispadmin.presentation.util.clock12
 import java.util.Calendar
 import java.util.Date
@@ -21,8 +22,10 @@ fun ticketActions(ticket: AssistanceTicketResponse, user: User): TicketActions {
     // A reopened ticket is handled like a new one.
     val status = ticket.status.takeUnless { it == AssistanceTicketStatus.REOPEN } ?: AssistanceTicketStatus.PENDING
     val canTake = status == AssistanceTicketStatus.PENDING && type in setOf(UserType.TECHNICIAN, UserType.ADMIN)
-    val canClose = status == AssistanceTicketStatus.ASSIGNED && type in setOf(UserType.TECHNICIAN, UserType.ADMIN)
-    val canCancel = status == AssistanceTicketStatus.PENDING && type in setOf(UserType.SECRETARY, UserType.ADMIN)
+    // A warehouse pickup closes only when the warehouse receives the equipment (the Core refuses a manual close).
+    val pickup = isPickupTicket(ticket.origin, ticket.category)
+    val canClose = !pickup && status == AssistanceTicketStatus.ASSIGNED && type in setOf(UserType.TECHNICIAN, UserType.ADMIN)
+    val canCancel = !pickup && status == AssistanceTicketStatus.PENDING && type in setOf(UserType.SECRETARY, UserType.ADMIN)
     val canReschedule = type in setOf(UserType.SECRETARY, UserType.ADMIN) &&
         status in setOf(AssistanceTicketStatus.PENDING, AssistanceTicketStatus.ASSIGNED, AssistanceTicketStatus.IN_PROGRESS)
     return TicketActions(

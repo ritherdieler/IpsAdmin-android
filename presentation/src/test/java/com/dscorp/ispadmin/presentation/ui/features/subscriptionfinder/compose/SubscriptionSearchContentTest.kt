@@ -35,7 +35,7 @@ class SubscriptionSearchContentTest {
     private var filtersOpened = false
     private var retried = 0
 
-    private fun show(state: SubscriptionFinderUiState) = compose.setContent {
+    private fun show(state: SubscriptionFinderUiState, onBack: (() -> Unit)? = null) = compose.setContent {
         MaterialTheme {
             SubscriptionSearchContent(
                 state = state,
@@ -48,6 +48,7 @@ class SubscriptionSearchContentTest {
                 onOpenFilters = { filtersOpened = true },
                 onLoadMore = {},
                 onRetry = { retried++ },
+                onBack = onBack,
                 rowMenu = { subscription, expanded, _ -> if (expanded) Text("menu-${subscription.id}") },
             )
         }
@@ -71,6 +72,20 @@ class SubscriptionSearchContentTest {
         assertEquals(1842, openedRecent)
         compose.onNodeWithTag(SubscriptionFinderTestTags.CLEAR_RECENTS).performClick()
         assertEquals(true, cleared)
+    }
+
+    @Test
+    fun `the back arrow only shows when the search is not a tab`() {
+        var backs = 0
+        show(SubscriptionFinderUiState(), onBack = { backs++ })
+        compose.onNodeWithTag(SubscriptionFinderTestTags.BACK).performClick()
+        assertEquals(1, backs)
+    }
+
+    @Test
+    fun `a tab search has no back arrow`() {
+        show(SubscriptionFinderUiState())
+        compose.onNodeWithTag(SubscriptionFinderTestTags.BACK).assertDoesNotExist()
     }
 
     @Test

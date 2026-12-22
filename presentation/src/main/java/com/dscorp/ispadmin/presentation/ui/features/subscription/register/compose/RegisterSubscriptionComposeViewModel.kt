@@ -17,7 +17,10 @@ import com.dscorp.ispadmin.domain.model.Place
 import com.dscorp.ispadmin.domain.model.PlanResponse
 import com.dscorp.ispadmin.domain.model.RegistrationProgress
 import com.dscorp.ispadmin.domain.model.Subscription
+import com.dscorp.ispadmin.data.repository.InventoryRepository
 import com.dscorp.ispadmin.domain.model.canManuallyRetry
+import com.dscorp.ispadmin.domain.model.inventory.InventoryResult
+import com.dscorp.ispadmin.domain.model.inventory.IssueStatus
 import com.dscorp.ispadmin.domain.model.canOpenRegistrationForm
 import com.dscorp.ispadmin.domain.model.subscription.RegisterSubscriptionFormConstraints
 import com.dscorp.ispadmin.domain.model.subscription.napBoxToPreselectAfterNearbyRefresh
@@ -83,9 +86,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import java.io.File
 import java.io.IOException
@@ -113,6 +118,8 @@ class RegisterSubscriptionComposeViewModel(
         SubmitAndTrackRegistrationUseCase(registerSubscriptionUseCase, onuRegistrationOperationUseCase),
     /** «¿Cómo llegó el cliente?» catalog; null (or a Core without it) leaves the channel out. */
     private val acquisitionChannels: AcquisitionChannelGateway? = null,
+    /** Optional: with the warehouse on, warns before registering an order that has no material issue. */
+    private val inventoryRepository: InventoryRepository? = null,
 ) : ViewModel() {
 
     private companion object {
@@ -139,6 +146,7 @@ class RegisterSubscriptionComposeViewModel(
         const val OBS_WORKFLOW_NAME = "registro_suscripcion"
         const val OBS_WORKFLOW_CATEGORY = "registration"
         const val ACQUISITION_DETAIL_MAX = 120
+        const val ISSUE_LOOKUP_TIMEOUT_MS = 1_500L
     }
 
     private val _uiState = MutableStateFlow(
@@ -211,6 +219,10 @@ class RegisterSubscriptionComposeViewModel(
     private var lastLoadCustomerId: Int? = null
     private var refreshOnuJob: Job? = null
     private var registerSubscriptionJob: Job? = null
+    private var issueCheckJob: Job? = null
+    private var pendingIssueWarning: PendingSubmission? = null
+
+    private class PendingSubmission(val subscription: Subscription, val orderId: Int?, val facadePhotoFile: File?)
     private var acsWatchJob: Job? = null
     private var retryTr069Job: Job? = null
     private var photoUploadJob: Job? = null
@@ -535,6 +547,11 @@ class RegisterSubscriptionComposeViewModel(
             is RegisterSubscriptionIntent.UseDifferentWifiNamesChanged ->
                 onUseDifferentWifiNamesChanged(intent.enabled)
             is RegisterSubscriptionIntent.RegisterClick -> saveSubscription(intent.facadePhotoFile)
+            RegisterSubscriptionIntent.ConfirmCloseWithoutIssue -> confirmCloseWithoutIssue()
+            RegisterSubscriptionIntent.DismissCloseWithoutIssue -> {
+                pendingIssueWarning = null
+                _uiState.update { it.copy(showNoIssueWarning = false) }
+            }
             is RegisterSubscriptionIntent.RetryTr069 -> retryTr069Provisioning(intent.subscription)
             RegisterSubscriptionIntent.RetryOnuRegistration -> retryOnuRegistration()
             RegisterSubscriptionIntent.CancelOnuRegistration -> cancelOnuRegistration()
@@ -2031,6 +2048,34 @@ private suspend fun fetchNearbyNapBoxes(
     }
 }
 
+private fun confirmCloseWithoutIssue() {
+    val pending = pendingIssueWarning ?: return
+    pendingIssueWarning = null
+    _uiState.update { it.copy(showNoIssueWarning = false) }
+    if (registerSubscriptionJob?.isActive == true) return
+    submitRegistration(pending.subscription, pending.orderId, pending.facadePhotoFile)
+}
+
+/** True only when the warehouse is on and the lookup clearly says the order has no live issue; any doubt means no warning. */
+private suspend fun orderHasNoIssue(orderId: Int): Boolean {
+    val repository = inventoryRepository ?: return false
+    return try {
+        withTimeoutOrNull(ISSUE_LOOKUP_TIMEOUT_MS) {
+            if (!repository.isInventoryEnabled().first()) return@withTimeoutOrNull false
+            when (val result = repository.getIssues(installationOrderId = orderId)) {
+                is InventoryResult.Success -> result.data.none {
+                    it.status != IssueStatus.REJECTED && it.status != IssueStatus.CANCELLED
+                }
+                else -> false
+            }
+        } ?: false
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
+    }
+}
+
 fun saveSubscription(facadePhotoFile: File? = null) {
     if (uiState.value.acsPending) {
         _uiState.update { it.copy(submitBlockedReason = ACS_PENDING_SUBMIT_MESSAGE) }
@@ -2112,6 +2157,28 @@ fun saveSubscription(facadePhotoFile: File? = null) {
 
     val orderIdSnapshot = uiState.value.orderId
 
+    if (orderIdSnapshot != null && inventoryRepository != null) {
+        if (issueCheckJob?.isActive == true) return
+        issueCheckJob = viewModelScope.launch(mainImmediate) {
+            _uiState.update {
+                it.copy(isRegistering = true, registrationProgressMessage = "Verificando la orden…")
+            }
+            val warn = orderHasNoIssue(orderIdSnapshot)
+            val abandoned = uiState.value.registrationCancelled || uiState.value.cancellationInProgress
+            if (warn || abandoned) {
+                _uiState.update { it.copy(isRegistering = false, showNoIssueWarning = warn && !abandoned) }
+                if (warn && !abandoned) pendingIssueWarning = PendingSubmission(subscription, orderIdSnapshot, facadePhotoFile)
+            } else {
+                submitRegistration(subscription, orderIdSnapshot, facadePhotoFile)
+            }
+        }
+        return
+    }
+
+    submitRegistration(subscription, orderIdSnapshot, facadePhotoFile)
+}
+
+private fun submitRegistration(subscription: Subscription, orderIdSnapshot: Int?, facadePhotoFile: File?) {
     registerSubscriptionJob = viewModelScope.launch(mainImmediate) {
         try {
             _uiState.update {

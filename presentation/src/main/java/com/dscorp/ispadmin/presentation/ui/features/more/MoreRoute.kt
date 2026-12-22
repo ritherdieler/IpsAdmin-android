@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import com.dscorp.ispadmin.data.datasource.remote.PlanApi
+import com.dscorp.ispadmin.data.repository.InventoryRepository
 import com.dscorp.ispadmin.domain.model.User
 import com.dscorp.ispadmin.domain.usecase.subscription.ObservePendingSubscriptionsUseCase
 import com.dscorp.ispadmin.navigation.MainNavigation
@@ -29,7 +30,9 @@ fun MoreRoute(user: User, versionLabel: String, onItemSelected: (MoreItem) -> Un
 
     val pendingFlow = remember { observePending().getOrNull()?.map { it.size } ?: flowOf(null) }
     val pending by pendingFlow.collectAsState(initial = null)
-    val items = remember(type, pending) { MainNavigation.moreItemsFor(type, pending ?: 0) }
+    val inventory: InventoryRepository = koinInject()
+    val inventoryEnabled by inventory.isInventoryEnabled().collectAsState(initial = false)
+    val items = remember(type, pending, inventoryEnabled) { MainNavigation.moreItemsFor(type, pending ?: 0, inventoryEnabled) }
     val activePlans by produceState<Int?>(null, type) {
         if (MoreItem.PLANS !in MainNavigation.moreItemsFor(type)) return@produceState
         value = try {

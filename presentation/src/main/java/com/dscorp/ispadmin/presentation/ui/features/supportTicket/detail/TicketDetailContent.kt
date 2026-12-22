@@ -117,6 +117,8 @@ fun TicketDetailContent(
     onWhatsApp: () -> Unit,
     onClose: () -> Unit,
     onOpenTicket: (Int) -> Unit,
+    /** Extra block under the subscriber card (the warehouse pickup block); renders nothing by default. */
+    extraBlock: @Composable (TicketDetail) -> Unit = {},
 ) {
     val detail = state.detail
     var reschedule by remember { mutableStateOf(false) }
@@ -132,6 +134,7 @@ fun TicketDetailContent(
                     Header(detail)
                     detail.debtNotice?.let { DebtCard(it, onCharge) }
                     Subscriber(detail, onOpenSubscription)
+                    extraBlock(detail)
                     Description(detail, onCall, onWhatsApp)
                     detail.customer?.let { CustomerThread(it) }
                     state.diagnosis?.let { Diagnosis(it, onIntent) }

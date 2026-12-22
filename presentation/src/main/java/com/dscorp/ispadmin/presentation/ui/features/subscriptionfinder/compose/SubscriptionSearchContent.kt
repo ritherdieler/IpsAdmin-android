@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -91,9 +92,11 @@ fun SubscriptionSearchContent(
     onRetry: () -> Unit = {},
     rowMenu: @Composable (SubscriptionResume, expanded: Boolean, onDismiss: () -> Unit) -> Unit = { _, _, _ -> },
     rowExpansion: @Composable (SubscriptionResume) -> Unit = {},
+    /** Set only when the screen is reached from a secondary entry («Más»); a bottom-bar tab has no back arrow. */
+    onBack: (() -> Unit)? = null,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        SearchHeader(onOpenFilters)
+        SearchHeader(onOpenFilters, onBack)
         SearchBox(state = state, onQueryChange = onQueryChange)
         if (state.showStart) {
             StartContent(state, onQuickAccess, onOpenRecent, onClearRecents)
@@ -104,11 +107,16 @@ fun SubscriptionSearchContent(
 }
 
 @Composable
-private fun SearchHeader(onOpenFilters: () -> Unit) {
+private fun SearchHeader(onOpenFilters: () -> Unit, onBack: (() -> Unit)?) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(64.dp).padding(start = 16.dp, end = 4.dp),
+        modifier = Modifier.fillMaxWidth().height(64.dp).padding(start = if (onBack == null) 16.dp else 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp).testTag(SubscriptionFinderTestTags.BACK)) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
+            }
+        }
         Text(
             text = "Suscripciones",
             style = IspType.screenTitle,

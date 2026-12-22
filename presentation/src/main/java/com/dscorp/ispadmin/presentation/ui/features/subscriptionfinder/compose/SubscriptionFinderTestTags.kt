@@ -4,6 +4,8 @@ object SubscriptionFinderTestTags {
     /** Single box: name, DNI/RUC, IP or code. */
     const val SMART_QUERY = "subscription_search_query"
     /** Header button that opens the filters sheet (sign-up date). */
+    /** Back arrow of the header, shown only when the search is not a bottom-bar tab. */
+    const val BACK = "subscription_search_back"
     const val FILTERS = "subscription_search_filters"
     const val CLEAR_QUERY = "subscription_search_clear"
     const val CLEAR_RECENTS = "subscription_search_clear_recents"

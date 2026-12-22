@@ -53,6 +53,7 @@ class KoinApplication : Application() {
                 },
                 fileStorageModule,
                 observabilityModule,
+                inventoryModule,
             )
         }
 

@@ -3,6 +3,7 @@ package com.dscorp.ispadmin.presentation.ui.features.main
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -27,6 +28,7 @@ import com.dscorp.ispadmin.presentation.ui.semantics.TestTagResourceIdRoot
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.launch
+import com.dscorp.ispadmin.data.repository.InventoryRepository
 import org.koin.android.ext.android.inject
 
 class MainActivity : FragmentActivity() {
@@ -36,15 +38,20 @@ class MainActivity : FragmentActivity() {
     private val firebaseAnalytics: FirebaseAnalytics by inject()
     private val updateDeviceTokenUseCase: UpdateDeviceTokenUseCase by inject()
     private val themePreferences: ThemePreferences by inject()
+    private val inventoryRepository: InventoryRepository by inject()
+    private val pendingInventoryNavigation: PendingInventoryNavigation by inject()
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Only a fresh launch: a recreated activity would replay a tap that was already consumed.
+        if (savedInstanceState == null) pendingInventoryNavigation.takeFrom(intent)
         checkNotificationPermission()
         fcmTopicManager = FcmTopicManager(FirebaseMessaging.getInstance())
         setupUserProfile()
 
         updateFcmToken()
+        lifecycleScope.launch { inventoryRepository.refreshCapabilities() }
 
         setContent {
             val themeMode by themePreferences.mode.collectAsState()
@@ -61,6 +68,12 @@ class MainActivity : FragmentActivity() {
         }
 
 
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingInventoryNavigation.takeFrom(intent)
     }
 
     private fun updateFcmToken() {
@@ -82,6 +95,7 @@ class MainActivity : FragmentActivity() {
         firebaseAnalytics.setUserId(user.id.toString())
         applyUserConfiguration(user)
         registerDeviceToken(user)
+        lifecycleScope.launch { inventoryRepository.refreshCapabilities() }
         lifecycleScope.launch { viewModel.reportPendingTelemetry() }
     }
 

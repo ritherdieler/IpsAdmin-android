@@ -17,13 +17,18 @@ import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes
 import com.dscorp.ispadmin.presentation.ui.components.rememberPhotoTaker
 import com.dscorp.ispadmin.presentation.ui.features.composecomponents.IspSnackbarHost
 import com.dscorp.ispadmin.presentation.ui.features.supportTicket.list.compose.ContactIntentHelper
+import com.dscorp.ispadmin.data.repository.InventoryRepository
+import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.PickupTicketRoute
+import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.isPickupTicket
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 @Composable
 fun TicketDetailScreen(ticketId: Int, navController: NavController, viewModel: TicketDetailViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val inventoryEnabled by koinInject<InventoryRepository>().isInventoryEnabled().collectAsStateWithLifecycle(initialValue = false)
     LaunchedEffect(ticketId) { viewModel.onIntent(TicketDetailIntent.Load(ticketId)) }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event -> if (event is TicketDetailEvent.Message) snackbar.showSnackbar(event.text) }
@@ -40,6 +45,11 @@ fun TicketDetailScreen(ticketId: Int, navController: NavController, viewModel: T
             onWhatsApp = { state.detail?.phone?.let { ContactIntentHelper.openWhatsApp(context, it) } },
             onClose = { navController.navigate(FeatureRoutes.SupportTicket.Close(ticketId)) },
             onOpenTicket = { navController.navigate(FeatureRoutes.SupportTicket.Detail(it)) },
+            extraBlock = { detail ->
+                if (inventoryEnabled && isPickupTicket(detail.origin, detail.category)) {
+                    PickupTicketRoute(ticketId, onRegister = { navController.navigate(FeatureRoutes.Inventory.FieldPickup(ticketId)) }, onNotCollected = { navController.navigate(FeatureRoutes.Inventory.PickupNote(ticketId)) })
+                }
+            },
         )
         IspSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }

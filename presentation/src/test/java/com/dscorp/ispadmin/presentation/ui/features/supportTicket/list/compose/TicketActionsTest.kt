@@ -47,6 +47,18 @@ class TicketActionsTest {
     }
 
     @Test
+    fun `a warehouse pickup never offers a manual close or cancel, and keeps reschedule`() {
+        val pending = ticket(AssistanceTicketStatus.PENDING).copy(category = "Recojo de equipo", origin = "INVENTORY")
+        assertEquals(TicketActions(TicketAction.TAKE, emptyList()), ticketActions(pending, user(UserType.TECHNICIAN)))
+        assertEquals(TicketActions(TicketAction.TAKE, listOf(TicketAction.RESCHEDULE)), ticketActions(pending, user(UserType.ADMIN)))
+        assertEquals(TicketActions(null, listOf(TicketAction.RESCHEDULE)), ticketActions(pending, user(UserType.SECRETARY)))
+
+        val assigned = pending.copy(status = AssistanceTicketStatus.ASSIGNED)
+        assertEquals(TicketActions(null, emptyList()), ticketActions(assigned, user(UserType.TECHNICIAN)))
+        assertEquals(TicketActions(null, listOf(TicketAction.RESCHEDULE)), ticketActions(assigned, user(UserType.ADMIN)))
+    }
+
+    @Test
     fun `the card shows one primary button and keeps the others in the menu`() {
         compose.setContent { MaterialTheme { TicketCard(ticket(AssistanceTicketStatus.PENDING), user(UserType.ADMIN)) } }
 

@@ -1,5 +1,7 @@
 package com.dscorp.ispadmin.navigation
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Inventory2
 import androidx.lifecycle.compose.currentStateAsState
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -33,6 +35,19 @@ import com.dscorp.ispadmin.domain.usecase.subscription.OnuRegistrationOperationU
 import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes
 import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.AsyncImageViewer
 import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.Dashboard
+import com.dscorp.ispadmin.data.repository.InventoryRepository
+import com.dscorp.ispadmin.presentation.designsystem.components.EmptyState
+import com.dscorp.ispadmin.presentation.fcm.ACTION_OPEN_PICKUPS
+import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.FieldPickupRoute
+import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.PickupListRoute
+import com.dscorp.ispadmin.presentation.ui.features.inventory.pickups.PickupNoteRoute
+import com.dscorp.ispadmin.presentation.ui.features.main.PendingInventoryNavigation
+import com.dscorp.ispadmin.presentation.ui.features.main.canOpenPickups
+import com.dscorp.ispadmin.presentation.ui.features.main.routeInventoryTap
+import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssueDetailRoute
+import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssueReportRoute
+import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.NewIssueRoute
+import com.dscorp.ispadmin.presentation.ui.features.inventory.issues.IssuesRoute
 import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.Installation
 import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.Outlay
 import com.dscorp.ispadmin.navigation.NavRoutes.FeatureRoutes.Payment
@@ -104,6 +119,9 @@ fun FeatureNavGraph(
 ) {
     val viewModel: MainViewModel = koinViewModel()
     val onuRegistrationOperationUseCase: OnuRegistrationOperationUseCase = koinInject()
+    val inventoryRepository: InventoryRepository = koinInject()
+    val inventoryEnabled by inventoryRepository.isInventoryEnabled().collectAsStateWithLifecycle(initialValue = false)
+    val capabilitiesResolved by inventoryRepository.capabilitiesResolved().collectAsStateWithLifecycle(initialValue = false)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
@@ -136,7 +154,12 @@ fun FeatureNavGraph(
         return
     }
 
-    val chrome = MainNavigation.shellChrome(userType, currentRoute)
+    // «Pedidos» vanishes from the bar when the module turns off: do not leave the user on a screen without navigation.
+    MainNavigation.redirectWhenModuleOff(userType, currentRoute, inventoryEnabled, capabilitiesResolved)?.let { target ->
+        LaunchedEffect(target) { navController.navigateToRoot(target) }
+    }
+
+    val chrome = MainNavigation.shellChrome(userType, currentRoute, inventoryEnabled)
     ExitOnRootBack(enabled = !chrome.showBack)
 
     MainShell(
@@ -154,7 +177,7 @@ fun FeatureNavGraph(
 }
 
 /** Bottom-bar navigation: one copy of each root on the stack, keeping each tab's state. */
-private fun NavHostController.navigateToRoot(route: FeatureRoutes) {
+internal fun NavHostController.navigateToRoot(route: FeatureRoutes) {
     navigate(route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
@@ -199,6 +222,18 @@ private fun NavGraphContent(
     currentUser: User?,
     startDestination: Any,
 ) {
+    val inventoryEnabled by koinInject<InventoryRepository>().isInventoryEnabled().collectAsStateWithLifecycle(initialValue = false)
+    val pendingInventory: PendingInventoryNavigation = koinInject()
+    val tapTarget by pendingInventory.target.collectAsStateWithLifecycle()
+    // A warehouse notification tap opens its list once the module is known to be on; with it off the tap just opens the app.
+    val inventory: InventoryRepository = koinInject()
+    LaunchedEffect(tapTarget) {
+        routeInventoryTap(pendingInventory, inventory.isInventoryEnabled(), inventory.capabilitiesResolved()) { target ->
+            if (target.action == ACTION_OPEN_PICKUPS && canOpenPickups(currentUser?.type)) {
+                navController.navigate(FeatureRoutes.Inventory.Pickups(target.scope?.name)) { launchSingleTop = true }
+            }
+        }
+    }
     NavHost(
         navController = navController,
         startDestination = startDestination,
@@ -309,9 +344,12 @@ private fun NavGraphContent(
             val showLocationSelector = remember { mutableStateOf(false) }
             val initialLocation = remember { mutableStateOf<GeoLocation?>(null) }
 
+            // A bottom-bar tab has no back arrow; reached from «Más» (technicians with the warehouse on) it does.
+            val reachedFromMore = currentUser?.type?.let { MainNavigation.shellChrome(it, Subscription.Find, inventoryEnabled).showBack } == true
             SubscriptionFinderScreen(
                 navController = navController,
                 viewModel = viewModel,
+                onBack = if (reachedFromMore) ({ navController.popBackStack() }) else null,
                 onShowMapSelector = { geoLocation ->
                     initialLocation.value = geoLocation
                     showLocationSelector.value = true
@@ -635,6 +673,77 @@ private fun NavGraphContent(
             )
         }
 
+        // INVENTORY: «Pedidos» tab, issue detail and the request screen (placeholder until the request task)
+        composable<FeatureRoutes.Inventory.Issues> {
+            IssuesRoute(
+                onRequest = { orderId -> navController.navigate(FeatureRoutes.Inventory.NewIssue(orderId)) { launchSingleTop = true } },
+                onOpenIssue = { issueId -> navController.navigate(FeatureRoutes.Inventory.IssueDetail(issueId)) { launchSingleTop = true } },
+            )
+        }
+        composable<FeatureRoutes.Inventory.IssueDetail> { backStackEntry ->
+            IssueDetailRoute(
+                issueId = backStackEntry.toRoute<FeatureRoutes.Inventory.IssueDetail>().issueId,
+                onBack = { navController.popBackStack() },
+                onReport = { issueId -> navController.navigate(FeatureRoutes.Inventory.IssueReport(issueId)) },
+            )
+        }
+        composable<FeatureRoutes.Inventory.IssueReport> { backStackEntry ->
+            IssueReportRoute(
+                issueId = backStackEntry.toRoute<FeatureRoutes.Inventory.IssueReport>().issueId,
+                onBack = { navController.popBackStack() },
+                onSent = {
+                    navController.navigate(FeatureRoutes.Inventory.Issues) {
+                        popUpTo<FeatureRoutes.Inventory.IssueDetail> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable<FeatureRoutes.Inventory.Pickups> { backStackEntry ->
+            PickupListRoute(
+                scope = backStackEntry.toRoute<FeatureRoutes.Inventory.Pickups>().scope,
+                role = currentUser?.type,
+                userId = currentUser?.id,
+                onBack = { navController.popBackStack() },
+                onOpenTicket = { ticketId -> navController.navigate(FeatureRoutes.SupportTicket.Detail(ticketId)) },
+            )
+        }
+        composable<FeatureRoutes.Inventory.FieldPickup> { backStackEntry ->
+            FieldPickupRoute(
+                ticketId = backStackEntry.toRoute<FeatureRoutes.Inventory.FieldPickup>().ticketId,
+                userId = currentUser?.id,
+                onBack = { navController.popBackStack() },
+                onDone = {
+                    // The ticket stays open until the warehouse receives it: land on the Tickets root with a clean stack.
+                    navController.navigateToRoot(FeatureRoutes.SupportTicket.List)
+                },
+            )
+        }
+        composable<FeatureRoutes.Inventory.PickupNote> { backStackEntry ->
+            PickupNoteRoute(
+                ticketId = backStackEntry.toRoute<FeatureRoutes.Inventory.PickupNote>().ticketId,
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable<FeatureRoutes.Inventory.NewIssue> { backStackEntry ->
+            NewIssueRoute(
+                orderId = backStackEntry.toRoute<FeatureRoutes.Inventory.NewIssue>().orderId,
+                onBack = { navController.popBackStack() },
+                onSent = {
+                    navController.navigate(FeatureRoutes.Inventory.Issues) {
+                        popUpTo<FeatureRoutes.Inventory.NewIssue> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onOpenIssue = { issueId ->
+                    navController.navigate(FeatureRoutes.Inventory.IssueDetail(issueId)) {
+                        popUpTo<FeatureRoutes.Inventory.NewIssue> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+
         // INSTALLATION MODULE
         composable<Installation.List> { backStackEntry ->
             if (currentUser?.type == User.UserType.SALES) {
@@ -652,7 +761,11 @@ private fun NavGraphContent(
             val viewModel: InstallationOrderListViewModel = koinViewModel()
 
             InstallationOrderListScreen(
-                viewModel = viewModel, onCreateOrderClicked = {
+                viewModel = viewModel,
+                onRequestMaterials = if (inventoryEnabled) { order ->
+                    navController.navigate(FeatureRoutes.Inventory.NewIssue(order.id)) { launchSingleTop = true }
+                } else null,
+                onCreateOrderClicked = {
                     navController.navigate(Installation.Create) {
                         launchSingleTop = true
                     }

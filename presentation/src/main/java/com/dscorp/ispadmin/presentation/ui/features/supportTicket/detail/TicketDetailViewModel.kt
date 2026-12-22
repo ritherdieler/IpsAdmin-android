@@ -1,5 +1,6 @@
 package com.dscorp.ispadmin.presentation.ui.features.supportTicket.detail
 
+import com.dscorp.ispadmin.data.repository.CoreConflictException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dscorp.ispadmin.data.response.AssistanceTicketStatus
@@ -157,9 +158,17 @@ class TicketDetailViewModel(
         val userId = gateway.currentUser()?.id ?: return
         viewModelScope.launch(mainImmediate) {
             _uiState.update { it.copy(busy = true) }
-            val ok = optional { call(id, userId) } != null
+            var refusal: String? = null
+            val ok = optional {
+                try {
+                    call(id, userId)
+                } catch (conflict: CoreConflictException) {
+                    refusal = conflict.message
+                    throw conflict
+                }
+            } != null
             _uiState.update { it.copy(busy = false) }
-            _events.emit(TicketDetailEvent.Message(if (ok) done else failed))
+            _events.emit(TicketDetailEvent.Message(if (ok) done else refusal ?: failed))
             if (ok) load(id)
         }
     }
