@@ -10,7 +10,6 @@ import com.dscorp.ispadmin.domain.model.inventory.Issue
 import com.dscorp.ispadmin.presentation.ui.features.home.FieldGateway
 import com.dscorp.ispadmin.presentation.ui.features.subscriptiondetail.ficha.FICHA_ZONE
 import java.time.Instant
-import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -85,7 +84,7 @@ class IssuesViewModel(
         val user = field.currentUser()
         val orders = field.technicianOrders(user?.id ?: return current.copy(loading = false, error = ORDERS_LOAD_ERROR))
             .filter { it.isMineAndOpen(user.id) }
-        val today = LocalDate.ofInstant(now(), FICHA_ZONE)
+        val today = now().atZone(FICHA_ZONE).toLocalDate()
         return current.copy(loading = false, error = null, moduleOff = false, partial = failedDetails > 0,
             groups = IssuesModel.build(orders, summaries, details, today, incomplete = failedDetails > 0))
     }
