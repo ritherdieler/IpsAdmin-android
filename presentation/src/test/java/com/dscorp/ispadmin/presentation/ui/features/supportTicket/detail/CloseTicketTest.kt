@@ -74,6 +74,23 @@ class CloseTicketTest {
     }
 
     @Test
+    fun `a refusal from the Core is shown as is`() = runTest(dispatcher) {
+        every { gateway.currentUser() } returns User(id = 4, name = "Diego")
+        coEvery { gateway.ticket(3606) } returns ticket
+        val photo = File.createTempFile("orden", ".jpg")
+        coEvery { gateway.close(3606, 4, photo) } throws com.dscorp.ispadmin.data.repository.CoreConflictException("Este ticket de recojo no se cierra a mano.")
+        val viewModel = CloseTicketViewModel(gateway, mainImmediate = dispatcher)
+
+        viewModel.onIntent(CloseTicketIntent.Load(3606))
+        advanceUntilIdle()
+        viewModel.onIntent(CloseTicketIntent.PhotoTaken(photo))
+        viewModel.onIntent(CloseTicketIntent.Submit)
+        advanceUntilIdle()
+
+        assertEquals("Este ticket de recojo no se cierra a mano.", viewModel.uiState.value.error)
+    }
+
+    @Test
     fun `the close button waits for the photo`() {
         var taken = false
         compose.setContent {

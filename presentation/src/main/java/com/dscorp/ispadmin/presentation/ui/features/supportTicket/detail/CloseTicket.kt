@@ -1,5 +1,6 @@
 package com.dscorp.ispadmin.presentation.ui.features.supportTicket.detail
 
+import com.dscorp.ispadmin.data.repository.CoreConflictException
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -145,7 +146,8 @@ class CloseTicketViewModel(
                 throw cancelled
             } catch (error: Exception) {
                 flow.end(WorkflowStatus.FAILED, errorCode = error::class.simpleName)
-                _uiState.update { it.copy(submitting = false, error = "No se pudo cerrar el ticket. Revisa tu conexión y vuelve a intentar.") }
+                val message = (error as? CoreConflictException)?.message ?: "No se pudo cerrar el ticket. Revisa tu conexión y vuelve a intentar."
+                _uiState.update { it.copy(submitting = false, error = message) }
                 return@launch
             }
             flow.end(WorkflowStatus.SUCCESS)

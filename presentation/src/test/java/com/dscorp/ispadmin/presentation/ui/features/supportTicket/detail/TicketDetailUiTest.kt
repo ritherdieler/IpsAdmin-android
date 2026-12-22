@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.dscorp.ispadmin.presentation.ui.features.subscriptiondetail.ficha.InfoRow
@@ -101,6 +102,25 @@ class TicketDetailUiTest {
 
         assertEquals(listOf(TicketDetailIntent.RebootOnu), intents)
         assertEquals(listOf("close"), actions)
+    }
+
+    @Test
+    fun `a taken warehouse pickup has no close button and keeps reschedule in the menu`() {
+        show(
+            TicketDetailUiState(
+                detail = pending.copy(
+                    category = "Recojo de equipo", origin = "INVENTORY", debtNotice = null,
+                    primary = null, primaryHint = null, canAssign = false, canReschedule = true, canCancel = false,
+                ),
+                subscriptionId = 1842,
+            )
+        )
+
+        compose.onNodeWithText("Resolver y cerrar").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Más acciones del ticket").performClick()
+        compose.onNodeWithText("Cancelar ticket").assertDoesNotExist()
+        compose.onNodeWithText("Reagendar").performClick()
+        compose.onNodeWithText("Reagendar #3609").assertExists()
     }
 
     @Test

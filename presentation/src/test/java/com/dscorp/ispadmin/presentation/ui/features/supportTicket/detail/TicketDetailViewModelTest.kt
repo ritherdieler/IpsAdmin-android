@@ -90,6 +90,19 @@ class TicketDetailViewModelTest {
     }
 
     @Test
+    fun `a refusal from the Core shows its message`() = runTest(dispatcher) {
+        collectEvents()
+        coEvery { gateway.cancel(3609, 1) } throws com.dscorp.ispadmin.data.repository.CoreConflictException("Este ticket de recojo no se cierra a mano.")
+        viewModel.onIntent(TicketDetailIntent.Load(3609))
+        advanceUntilIdle()
+
+        viewModel.onIntent(TicketDetailIntent.Cancel)
+        advanceUntilIdle()
+
+        assertEquals(listOf("Este ticket de recojo no se cierra a mano."), events.filterIsInstance<TicketDetailEvent.Message>().map { it.text })
+    }
+
+    @Test
     fun `taking, assigning, rescheduling and cancelling report and reload`() = runTest(dispatcher) {
         collectEvents()
         coEvery { gateway.take(3609, 1) } returns Unit
